@@ -12,8 +12,9 @@ import {
 } from '@/lib/api/tracker';
 import { TRACKER_HIDDEN_STATUSES_KEY } from '@/lib/utils/tracker-column-visibility';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('@/lib/i18n', () => ({

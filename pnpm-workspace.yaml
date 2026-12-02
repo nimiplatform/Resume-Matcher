@@ -1,0 +1,17 @@
+packages:
+  - '.'
+  - 'apps/frontend'
+overrides:
+  "undici": "8.12.3"
+  "postcss": "8.5.32"
+  "sharp": "0.35.5"
+  "framer-motion@13.5.1>motion-dom": "13.5.1"
+  "motion-dom@13.5.1>motion-utils": "13.5.0"
+  "@nimiplatform/app-tools": "file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.32.tgz"
+  "@nimiplatform/sdk": "file:.nimi/local/packages/nimiplatform-sdk-0.24.0-rc.16.tgz"
+  "@nimiplatform/kit": "file:.nimi/local/packages/nimiplatform-kit-0.24.0-rc.28.tgz"
+  "@nimiplatform/kit-protected-local-darwin-arm64": "file:.nimi/local/packages/nimiplatform-kit-protected-local-darwin-arm64-0.24.0-rc.28.tgz"
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - protobufjs

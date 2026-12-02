@@ -47,11 +47,13 @@ from pdfminer.pdftypes import (
     int_value,
 )
 from pdfminer.psparser import PSKeyword, literal_name
+from pydantic import BaseModel
 
-from app.llm import complete_json, get_llm_config, get_model_name, get_safe_max_tokens
+from app.llm import complete_json
 from app.prompts import PARSE_RESUME_PROMPT
 from app.prompts.templates import RESUME_SCHEMA_EXAMPLE
 from app.schemas import ResumeData
+from app.schemas.models import Education, Experience, PersonalInfo, Project
 
 logger = logging.getLogger(__name__)
 
@@ -959,9 +961,36 @@ def _parse_document_sync(content: bytes, filename: str) -> str:
             tmp_path.unlink(missing_ok=True)
 
 
+def _omit_absent_text(value: Any, model: type[BaseModel]) -> Any:
+    """A model may use null for absent text where the editor defaults to a blank."""
+    if not isinstance(value, dict):
+        return value
+    return {
+        key: item
+        for key, item in value.items()
+        if not (
+            item is None
+            and key in model.model_fields
+            and model.model_fields[key].default == ""
+        )
+    }
+
+
 def _validate_parsed_resume(result: dict[str, Any]) -> dict[str, Any]:
-    """Validate that parsed output is a schema-valid, non-empty resume."""
-    parsed_data = ResumeData.model_validate(result).model_dump()
+    """Validate nonempty model output at the resume import boundary."""
+    fields = _omit_absent_text(result, ResumeData)
+    if "personalInfo" in fields:
+        fields["personalInfo"] = _omit_absent_text(fields["personalInfo"], PersonalInfo)
+    for section, model in (
+        ("education", Education),
+        ("workExperience", Experience),
+        ("personalProjects", Project),
+    ):
+        if isinstance(fields.get(section), list):
+            fields[section] = [
+                _omit_absent_text(entry, model) for entry in fields[section]
+            ]
+    parsed_data = ResumeData.model_validate(fields).model_dump()
     if not has_meaningful_resume_content(parsed_data):
         raise ValueError("LLM returned an empty structured resume.")
     return parsed_data
@@ -1048,12 +1077,10 @@ async def parse_resume_to_json(markdown_text: str) -> dict[str, Any]:
         resume_text=markdown_text,
     )
 
-    config = get_llm_config()
-    model_name = get_model_name(config)
     result = await complete_json(
         prompt=prompt,
         system_prompt="You are a JSON extraction engine. Output only valid JSON, no explanations.",
-        max_tokens=get_safe_max_tokens(model_name, config=config),
+        max_tokens=8192,
         retries=3,
         response_validator=_validate_parsed_resume,
     )

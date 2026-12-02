@@ -7,8 +7,9 @@ import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/te
 const previewProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 const printProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
   useParams: () => ({ id: 'resume-123' }),
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));
@@ -96,13 +97,16 @@ describe('resume viewer template settings', () => {
     expect(downloadResumePdf).toHaveBeenCalledWith('resume-123', DEFAULT_TEMPLATE_SETTINGS, 'es');
   });
 
-  it('opens the fallback PDF link with the same settings', async () => {
+  it('retries the scoped PDF download with the same settings', async () => {
     mockResume(saved);
     vi.mocked(downloadResumePdf).mockRejectedValue(new TypeError('Failed to fetch'));
     render(<ResumeViewerPage />);
 
     const download = await screen.findByRole('button', { name: 'resumeViewer.downloadResume' });
     await act(async () => download.click());
-    expect(getResumePdfUrl).toHaveBeenCalledWith('resume-123', saved, 'es');
+    await act(async () => screen.getByRole('button', { name: 'common.retry' }).click());
+    expect(downloadResumePdf).toHaveBeenCalledTimes(2);
+    expect(downloadResumePdf).toHaveBeenLastCalledWith('resume-123', saved, 'es');
+    expect(getResumePdfUrl).not.toHaveBeenCalled();
   });
 });

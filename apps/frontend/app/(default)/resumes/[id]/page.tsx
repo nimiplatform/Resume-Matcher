@@ -1,7 +1,8 @@
 'use client';
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import React, { useEffect, useMemo, useState, useRef, useLayoutEffect } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -16,7 +17,6 @@ import { PaginatedPreview } from '@/components/preview';
 import {
   fetchResume,
   downloadResumePdf,
-  getResumePdfUrl,
   deleteResume,
   retryProcessing,
   renameResume,
@@ -39,7 +39,7 @@ import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 import { isSameResumeData } from '@/lib/utils/resume-draft-storage';
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { useLanguage } from '@/lib/context/language-context';
-import { downloadBlobAsFile, openUrlInNewTab, sanitizeFilename } from '@/lib/utils/download';
+import { downloadBlobAsFile, sanitizeFilename } from '@/lib/utils/download';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
 
@@ -53,7 +53,7 @@ export default function ResumeViewerPage() {
   }, [t]);
   const { uiLanguage } = useLanguage();
   const params = useParams();
-  const router = useRouter();
+  const navigate = useNavigate();
   const {
     status: systemStatus,
     incrementResumes,
@@ -229,8 +229,8 @@ export default function ResumeViewerPage() {
       }
     } catch (err) {
       if (err instanceof Error && err.message.includes('status 404')) {
-        if (localStorage.getItem('master_resume_id') === resumeId) {
-          localStorage.removeItem('master_resume_id');
+        if (localStorage.getItem(workspaceKey('master_resume_id')) === resumeId) {
+          localStorage.removeItem(workspaceKey('master_resume_id'));
           setHasMasterResume(false);
         }
         if (!isCurrentRetry(token)) return;
@@ -254,7 +254,7 @@ export default function ResumeViewerPage() {
     try {
       await setDefaultMasterResume(resumeId);
       try {
-        localStorage.setItem('master_resume_id', resumeId);
+        localStorage.setItem(workspaceKey('master_resume_id'), resumeId);
       } catch {
         // The server commit is authoritative; a blocked browser cache must not
         // report a completed default change as failed.
@@ -283,7 +283,7 @@ export default function ResumeViewerPage() {
       incrementResumes();
       if (!isCurrentDuplicate(token)) return;
       // Stay disabled through the navigation so a second click cannot make another copy.
-      router.push(`/resumes/${copy.resume_id}`);
+      navigate(`/resumes/${copy.resume_id}`);
     } catch (err) {
       if (!isCurrentDuplicate(token)) return;
       console.error('Failed to duplicate resume:', err);
@@ -297,11 +297,11 @@ export default function ResumeViewerPage() {
   };
 
   const handleEdit = () => {
-    router.push(`/builder?id=${resumeId}`);
+    navigate(`/builder?id=${resumeId}`);
   };
 
   const handleInterviewPrep = () => {
-    router.push(`/builder?id=${resumeId}&tab=interview-prep`);
+    navigate(`/builder?id=${resumeId}&tab=interview-prep`);
   };
 
   const handleTitleSave = async () => {
@@ -383,14 +383,6 @@ export default function ResumeViewerPage() {
     } catch (err) {
       if (!isCurrentDownload(token)) return;
       console.error('Failed to download resume:', err);
-      if (err instanceof TypeError && err.message.includes('Failed to fetch')) {
-        const fallbackUrl = getResumePdfUrl(resumeId, templateSettings, uiLanguage);
-        const didOpen = openUrlInNewTab(fallbackUrl);
-        if (!didOpen) {
-          setDownloadError(t('common.popupBlocked', { url: fallbackUrl }));
-        }
-        return;
-      }
       setDownloadError(t('resumeViewer.errors.failedToDownload'));
     } finally {
       if (isCurrentDownload(token)) setIsDownloading(false);
@@ -405,8 +397,8 @@ export default function ResumeViewerPage() {
       await deleteResume(resumeId);
       // Update cached counters
       decrementResumes();
-      if (localStorage.getItem('master_resume_id') === resumeId) {
-        localStorage.removeItem('master_resume_id');
+      if (localStorage.getItem(workspaceKey('master_resume_id')) === resumeId) {
+        localStorage.removeItem(workspaceKey('master_resume_id'));
         setHasMasterResume(false);
       }
       if (!isCurrentDelete(token)) return;
@@ -422,7 +414,7 @@ export default function ResumeViewerPage() {
 
   const handleDeleteSuccessConfirm = () => {
     setShowDeleteSuccessDialog(false);
-    router.push('/dashboard');
+    navigate('/dashboard');
   };
 
   // Delete-related dialogs, shared by the failed-processing error branch and the
@@ -524,7 +516,7 @@ export default function ResumeViewerPage() {
                   </Button>
                 </>
               )}
-              <Button type="button" variant="outline" onClick={() => router.push('/dashboard')}>
+              <Button type="button" variant="outline" onClick={() => navigate('/dashboard')}>
                 {t('resumeViewer.returnToDashboard')}
               </Button>
             </div>

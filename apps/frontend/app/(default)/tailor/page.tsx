@@ -1,8 +1,9 @@
 'use client';
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label, labelClass } from '@/components/ui/label';
@@ -143,7 +144,7 @@ export default function TailorPage() {
     };
   }, []);
 
-  const router = useRouter();
+  const navigate = useNavigate();
   const { setImprovedData } = useResumePreview();
   const {
     status: systemStatus,
@@ -167,29 +168,29 @@ export default function TailorPage() {
         const rows = await fetchResumeList(true);
         if (cancelled) return;
         const ready = rows.filter((r) => r.is_master && r.processing_status === 'ready');
-        const storedId = localStorage.getItem('master_resume_id');
+        const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
         const initial =
           ready.find((r) => r.is_default_master) ??
           ready.find((r) => r.resume_id === storedId) ??
           ready[0];
         if (!initial) {
-          router.push('/dashboard');
+          navigate('/dashboard');
           return;
         }
         setMasters(ready);
         setMasterResumeId(initial.resume_id);
       } catch {
         if (cancelled) return;
-        const storedId = localStorage.getItem('master_resume_id');
+        const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
         if (storedId) setMasterResumeId(storedId);
-        else router.push('/dashboard');
+        else navigate('/dashboard');
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [navigate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,7 +283,7 @@ export default function TailorPage() {
       incrementResumes();
     }
     setImprovedData(confirmed);
-    router.push(newResumeId ? `/resumes/${newResumeId}` : '/builder');
+    navigate(newResumeId ? `/resumes/${newResumeId}` : '/builder');
   };
 
   const offerFreshPreview = (failure: unknown): boolean => {
@@ -588,7 +589,7 @@ export default function TailorPage() {
         <PageHeader.Title>{t('tailor.heroTitle')}</PageHeader.Title>
         <PageHeader.Subtitle>{t('tailor.subtitle')}</PageHeader.Subtitle>
         <PageHeader.Actions>
-          <Link href="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>
+          <Link to="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>
             <ListNumbers aria-hidden="true" />
             {t('nav.queue')}
           </Link>

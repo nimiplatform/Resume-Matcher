@@ -7,9 +7,10 @@ import { useBlockDissolveNavigate } from '@/lib/effects/use-block-dissolve-navig
 
 const push = vi.fn();
 let pathname = '/';
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, prefetch: vi.fn() }),
-  usePathname: () => pathname,
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
+  useLocation: () => ({ pathname }),
 }));
 // A stale chunk after a deploy: the overlay can never be loaded.
 vi.mock('@/components/effects/block-dissolve', () => {

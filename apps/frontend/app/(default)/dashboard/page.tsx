@@ -1,4 +1,5 @@
 'use client';
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import { SwissGrid } from '@/components/home/swiss-grid';
 import { ResumeUploadDialog } from '@/components/dashboard/resume-upload-dialog';
@@ -6,7 +7,7 @@ import { AgentPromptDialog, type AgentTask } from '@/components/agent/agent-prom
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { MasterResumeChoiceDialog } from '@/components/dashboard/master-resume-choice-dialog';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -14,7 +15,7 @@ import { Card, CardTitle, CardDescription } from '@/components/ui/card';
 import { StatusIndicator, type StatusTone } from '@/components/ui/status-indicator';
 import { DefaultBadge } from '@/components/common/default-badge';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -93,7 +94,7 @@ export default function DashboardPage() {
   const [agentTask, setAgentTask] = useState<AgentTask | null>(null);
   // Set by "Delete and re-upload": the next completed upload replaces the deleted default.
   const [reuploadReplacesDefault, setReuploadReplacesDefault] = useState(false);
-  const router = useRouter();
+  const navigate = useNavigate();
 
   // Status cache for optimistic counter updates and LLM status check
   const {
@@ -191,7 +192,7 @@ export default function DashboardPage() {
         console.error('Failed to check resume status:', err);
         // If resume not found (404), clear the stale localStorage
         if (err instanceof Error && err.message.includes('404')) {
-          localStorage.removeItem('master_resume_id');
+          localStorage.removeItem(workspaceKey('master_resume_id'));
           adoptMasterResume(null);
           return;
         }
@@ -204,7 +205,7 @@ export default function DashboardPage() {
   );
 
   useEffect(() => {
-    const storedId = localStorage.getItem('master_resume_id');
+    const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
     if (storedId) {
       adoptMasterResume(storedId);
       void checkResumeStatus(storedId);
@@ -245,16 +246,16 @@ export default function DashboardPage() {
         // Server truth for the shared flag Settings reads; other pages can leave it stale.
         setHasMasterResumeRef.current(masters.length > 0);
         const masterFromList = masters.find((r) => r.is_default_master) ?? masters[0];
-        const storedId = localStorage.getItem('master_resume_id');
+        const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
         const resolvedMasterId = masterFromList?.resume_id || storedId;
 
         if (resolvedMasterId) {
           const sameMaster = activeMasterIdRef.current === resolvedMasterId;
-          localStorage.setItem('master_resume_id', resolvedMasterId);
+          localStorage.setItem(workspaceKey('master_resume_id'), resolvedMasterId);
           adoptMasterResume(resolvedMasterId);
           void checkResumeStatus(resolvedMasterId, background && sameMaster);
         } else {
-          localStorage.removeItem('master_resume_id');
+          localStorage.removeItem(workspaceKey('master_resume_id'));
           adoptMasterResume(null);
         }
 
@@ -359,7 +360,7 @@ export default function DashboardPage() {
     }
     // Only the first upload becomes the default; later ones join the other masters
     if (!masterResumeId) {
-      localStorage.setItem('master_resume_id', resumeId);
+      localStorage.setItem(workspaceKey('master_resume_id'), resumeId);
       adoptMasterResume(resumeId);
       // Check status after upload completes
       void checkResumeStatus(resumeId);
@@ -373,7 +374,7 @@ export default function DashboardPage() {
   const makeReuploadDefault = async (resumeId: string) => {
     try {
       await setDefaultMasterResume(resumeId);
-      localStorage.setItem('master_resume_id', resumeId);
+      localStorage.setItem(workspaceKey('master_resume_id'), resumeId);
     } catch (err) {
       console.error('Failed to set the re-uploaded resume as default:', err);
       // Close the upload dialog (still showing success until its 1.5 s auto-close) in the
@@ -394,7 +395,7 @@ export default function DashboardPage() {
     e.stopPropagation();
     try {
       await setDefaultMasterResume(resumeId);
-      localStorage.setItem('master_resume_id', resumeId);
+      localStorage.setItem(workspaceKey('master_resume_id'), resumeId);
       await loadTailoredResumes();
     } catch (err) {
       console.error('Failed to set default master resume:', err);
@@ -428,7 +429,7 @@ export default function DashboardPage() {
 
   const handleChooseWizard = () => {
     setIsMasterChoiceDialogOpen(false);
-    router.push('/resume-wizard');
+    navigate('/resume-wizard');
   };
 
   const handleRetryProcessing = async (e: React.MouseEvent) => {
@@ -461,7 +462,7 @@ export default function DashboardPage() {
       if (!isCurrent()) return;
       console.error('Retry processing failed:', err);
       if (err instanceof Error && err.message.includes('status 404')) {
-        localStorage.removeItem('master_resume_id');
+        localStorage.removeItem(workspaceKey('master_resume_id'));
         adoptMasterResume(null);
         setHasMasterResume(false);
         return;
@@ -491,7 +492,7 @@ export default function DashboardPage() {
       decrementResumes();
       // The server promotes a remaining master, so the flag only clears with the last one.
       setHasMasterResume(otherMasters.length > 0);
-      localStorage.removeItem('master_resume_id');
+      localStorage.removeItem(workspaceKey('master_resume_id'));
       adoptMasterResume(null);
       setProcessingStatus('loading');
       setReuploadReplacesDefault(true);
@@ -594,10 +595,7 @@ export default function DashboardPage() {
           {!masterResumeId ? (
             // LLM Not Configured or Upload State
             !isLlmConfigured && !agentMode && !statusLoading ? (
-              <Link
-                href="/settings"
-                className="group/setup block h-full focus-visible:outline-none"
-              >
+              <Link to="/settings" className="group/setup block h-full focus-visible:outline-none">
                 <Card
                   variant="interactive"
                   className="aspect-square h-full border-dashed border-warning bg-warning-tint hover:border-transparent hover:translate-x-0 hover:translate-y-0 hover:bg-primary hover:text-white group-focus-visible/setup:z-20 group-focus-visible/setup:border-transparent group-focus-visible/setup:translate-x-0 group-focus-visible/setup:translate-y-0 group-focus-visible/setup:bg-primary group-focus-visible/setup:text-white group-focus-visible/setup:ring-2 group-focus-visible/setup:ring-inset group-focus-visible/setup:ring-white"
@@ -693,7 +691,7 @@ export default function DashboardPage() {
 
                 <div className="flex items-start gap-2">
                   <CardTitle className="min-w-0 text-lg line-clamp-2">
-                    <Link href={`/resumes/${masterResumeId}`} className={TILE_LINK}>
+                    <Link to={`/resumes/${masterResumeId}`} className={TILE_LINK}>
                       {defaultMasterTitle || t('dashboard.masterResume')}
                     </Link>
                   </CardTitle>
@@ -776,7 +774,7 @@ export default function DashboardPage() {
                   </div>
                   <CardTitle className="text-lg">
                     <Link
-                      href={`/resumes/${resume.resume_id}`}
+                      to={`/resumes/${resume.resume_id}`}
                       className={cn(
                         'block font-serif text-base font-bold leading-tight mb-1 w-full line-clamp-2',
                         TILE_LINK
@@ -866,7 +864,7 @@ export default function DashboardPage() {
                   </div>
                   <CardTitle className="text-lg">
                     <Link
-                      href={`/resumes/${resume.resume_id}`}
+                      to={`/resumes/${resume.resume_id}`}
                       className={cn(
                         'block font-serif text-base font-bold leading-tight mb-1 w-full line-clamp-2',
                         TILE_LINK
@@ -894,7 +892,7 @@ export default function DashboardPage() {
               <Button
                 type="button"
                 className="size-20"
-                onClick={() => (agentMode ? setAgentTask('tailor') : router.push('/tailor'))}
+                onClick={() => (agentMode ? setAgentTask('tailor') : navigate('/tailor'))}
                 disabled={agentMode ? !masterResumeId || !hasReadyMaster : !isTailorEnabled}
                 aria-label={t('dashboard.createResume')}
                 title={t('dashboard.createResume')}

@@ -1,7 +1,8 @@
 'use client';
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { ArrowsClockwise, SpinnerGap, Trash } from '@phosphor-icons/react';
 import {
   fetchResumeList,
@@ -100,7 +101,7 @@ export default function QueuePage() {
         if (cancelled) return;
         const ready = list.filter((r) => r.is_master && r.processing_status === 'ready');
         setMasters(ready);
-        const storedId = localStorage.getItem('master_resume_id');
+        const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
         const initial =
           ready.find((r) => r.is_default_master) ??
           ready.find((r) => r.resume_id === storedId) ??
@@ -648,7 +649,7 @@ function QueueRow({
         <div className="flex items-center gap-3">
           {item.status === 'completed' && item.tailored_resume_id && (
             <Link
-              href={`/resumes/${item.tailored_resume_id}`}
+              to={`/resumes/${item.tailored_resume_id}`}
               className={buttonClass({ variant: 'outline', size: 'sm' })}
             >
               {t('queue.monitor.viewResume')}

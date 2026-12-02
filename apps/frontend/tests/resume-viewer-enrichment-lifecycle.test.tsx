@@ -7,8 +7,9 @@ import { analyzeResume, applyEnhancements, generateEnhancements } from '@/lib/ap
 const route = vi.hoisted(() => ({ resumeId: 'resume-a' }));
 const locale = vi.hoisted(() => ({ t: (key: string) => key }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
   useParams: () => ({ id: route.resumeId }),
 }));
 vi.mock('@/lib/i18n', () => ({

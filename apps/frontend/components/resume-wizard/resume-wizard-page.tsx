@@ -1,7 +1,8 @@
 'use client';
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -40,7 +41,7 @@ function firstGapSection(data: ResumeWizardState['resume_data']): ResumeWizardSe
 
 export function ResumeWizardPage() {
   const { t } = useTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const { incrementResumes, setHasMasterResume } = useStatusCache();
   const [state, setState] = useState<ResumeWizardState>(() => createInitialResumeWizardState());
   const [answer, setAnswer] = useState('');
@@ -134,7 +135,7 @@ export function ResumeWizardPage() {
       setShowLeaveWithoutDraftDialog(true);
       return;
     }
-    router.push('/dashboard');
+    navigate('/dashboard');
   };
 
   const handleFinalize = async () => {
@@ -161,7 +162,8 @@ export function ResumeWizardPage() {
     setShowLeaveWithoutDraftDialog(false);
     setState((current) => ({ ...current, step: 'complete' }));
     try {
-      if (response.is_default_master) localStorage.setItem(MASTER_RESUME_KEY, response.resume_id);
+      if (response.is_default_master)
+        localStorage.setItem(workspaceKey(MASTER_RESUME_KEY), response.resume_id);
     } catch {
       // The server commit is authoritative; a blocked browser cache must not
       // turn an acknowledged creation back into a retryable create action.
@@ -174,7 +176,7 @@ export function ResumeWizardPage() {
       // Status cache is derived UI state. The created resume remains committed.
     }
     try {
-      router.push(`/builder?id=${resumeId}`);
+      navigate(`/builder?id=${resumeId}`);
     } catch {
       setErrorKey('resumeWizard.errors.createdNavigationFailed');
     }
@@ -184,7 +186,7 @@ export function ResumeWizardPage() {
   const handleOpenCreated = () => {
     if (!createdResumeId) return;
     try {
-      router.push(`/builder?id=${createdResumeId}`);
+      navigate(`/builder?id=${createdResumeId}`);
     } catch {
       setErrorKey('resumeWizard.errors.createdNavigationFailed');
     }
@@ -273,7 +275,7 @@ export function ResumeWizardPage() {
         confirmLabel={t('resumeWizard.actions.leaveWithoutSaving')}
         cancelLabel={t('resumeWizard.actions.stay')}
         variant="warning"
-        onConfirm={() => router.push('/dashboard')}
+        onConfirm={() => navigate('/dashboard')}
       />
     </PageFrame>
   );

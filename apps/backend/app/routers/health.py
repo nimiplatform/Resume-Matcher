@@ -4,9 +4,8 @@ import logging
 
 from fastapi import APIRouter
 
-from app.chatgpt_auth import is_connected as chatgpt_is_connected
 from app.database import db
-from app.llm import AGENT_PROVIDER, check_llm_health, get_llm_config
+from app.nimi_worker_channel import request as request_host
 from app.schemas import HealthResponse, StatusResponse
 
 logger = logging.getLogger(__name__)
@@ -44,19 +43,8 @@ async def get_status() -> StatusResponse:
     llm_healthy = False
     agent_mode = False
     try:
-        config = get_llm_config()
-        # In agent mode the user's coding agent does the AI work, so the app
-        # has no model of its own to configure.
-        agent_mode = config.provider == AGENT_PROVIDER
-        # ollama / openai_compatible / claude_cli run without a key, matching
-        # check_llm_health. chatgpt is configured once the user has signed in.
-        llm_configured = not agent_mode and (
-            bool(config.api_key)
-            or config.provider in ("ollama", "openai_compatible", "claude_cli")
-            or (config.provider == "chatgpt" and chatgpt_is_connected())
-        )
-        llm_status = await check_llm_health(config)
-        llm_healthy = bool(llm_status.get("healthy"))
+        llm_configured = await request_host("configured", {}) is True
+        llm_healthy = llm_configured
     except Exception:
         logger.exception("Status: LLM health check failed")
 

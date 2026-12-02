@@ -1,3 +1,4 @@
+import { workspaceKey } from '@/lib/nimi/draft-scope';
 import type { ResumeData } from '@/components/dashboard/resume-component';
 
 export const LEGACY_RESUME_DRAFT_STORAGE_KEY = 'resume_builder_draft';
@@ -204,14 +205,14 @@ export function shouldPromptForDraftRestore(
 export const safeStorage = {
   get(key: string): string | null {
     try {
-      return localStorage.getItem(key);
+      return localStorage.getItem(workspaceKey(key));
     } catch {
       return null;
     }
   },
   set(key: string, value: string): boolean {
     try {
-      localStorage.setItem(key, value);
+      localStorage.setItem(workspaceKey(key), value);
       return true;
     } catch {
       return false;
@@ -219,7 +220,7 @@ export const safeStorage = {
   },
   remove(key: string): void {
     try {
-      localStorage.removeItem(key);
+      localStorage.removeItem(workspaceKey(key));
     } catch {
       /* storage unavailable — nothing to clean up */
     }
@@ -228,8 +229,8 @@ export const safeStorage = {
   isAvailable(): boolean {
     try {
       const probe = '__rm_storage_probe__';
-      localStorage.setItem(probe, '1');
-      localStorage.removeItem(probe);
+      localStorage.setItem(workspaceKey(probe), '1');
+      localStorage.removeItem(workspaceKey(probe));
       return true;
     } catch {
       return false;

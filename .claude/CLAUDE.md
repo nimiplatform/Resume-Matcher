@@ -1,5 +1,9 @@
 # CLAUDE.md - Resume Matcher
 
+## Nimi branch development
+
+Use the root README's Nimi development entry. Run the product with `pnpm dev` in this repository and run `pnpm exec nimi-app test` for its frontend and backend suites. Select the model through Nimi in Settings. The upstream provider and standalone-server setup notes below describe the upstream baseline.
+
 > **Context file for Claude Code.** Full documentation at [docs/agent/README.md](../docs/agent/README.md).
 
 ---

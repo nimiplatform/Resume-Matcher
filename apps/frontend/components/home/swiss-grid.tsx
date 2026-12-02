@@ -1,8 +1,9 @@
 'use client';
+import resumeLogo from '@/public/logo.svg?url';
 
 import React from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
+
+import { Link } from 'react-router-dom';
 import { ListNumbers, SquaresFour } from '@phosphor-icons/react';
 import { CommunityLinks } from '@/components/common/community-links';
 import { buttonClass } from '@/components/ui/button';
@@ -45,27 +46,24 @@ export const SwissGrid = ({
       {/* Footer - stays above hovered cards */}
       <div className="p-4 bg-canvas flex flex-wrap justify-between items-center gap-4 font-mono text-xs text-primary border-t border-ink shrink-0 relative z-30">
         <div className="flex items-center gap-2">
-          <Image src="/logo.svg" alt="" width={20} height={20} className="w-5 h-5" />
+          <img src={resumeLogo} alt="" width={20} height={20} className="w-5 h-5" />
           <span className="uppercase font-bold">Resume Matcher</span>
           <span className="text-steel">v{APP_VERSION}</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href="/queue"
-            className={buttonClass({ variant: 'outline', className: 'min-w-36' })}
-          >
+          <Link to="/queue" className={buttonClass({ variant: 'outline', className: 'min-w-36' })}>
             <ListNumbers aria-hidden="true" />
             {t('nav.queue')}
           </Link>
           <Link
-            href="/tracker"
+            to="/tracker"
             className={buttonClass({ variant: 'outline', className: 'min-w-36' })}
           >
             <SquaresFour aria-hidden="true" />
             {t('nav.applicationTracker')}
           </Link>
           <Link
-            href="/settings"
+            to="/settings"
             className={buttonClass({ variant: 'warning', className: 'min-w-36' })}
           >
             {t('nav.settings')}

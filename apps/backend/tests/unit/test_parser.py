@@ -248,3 +248,31 @@ class TestMeaningfulResumeContent:
         mock_complete_json.return_value = {"workExperience": [{}]}
         with pytest.raises(ValueError, match="empty structured resume"):
             await parse_resume_to_json("Jane Doe")
+
+
+def test_import_missing_text_without_losing_the_rest_of_a_pdf_resume() -> None:
+    from app.services.parser import _validate_parsed_resume
+
+    parsed = _validate_parsed_resume(
+        {
+            "personalInfo": {"name": "林岚", "phone": None},
+            "education": [{"institution": "Example University", "years": None}],
+            "workExperience": [{"title": "Data Analyst", "years": "2022–2024"}],
+        }
+    )
+    assert parsed["personalInfo"]["name"] == "林岚"
+    assert parsed["personalInfo"]["phone"] == ""
+    assert parsed["education"][0]["institution"] == "Example University"
+    assert parsed["education"][0]["years"] == ""
+    assert parsed["workExperience"][0]["years"] == "2022–2024"
+
+
+def test_import_still_rejects_a_non_text_phone_number() -> None:
+    from pydantic import ValidationError
+
+    from app.services.parser import _validate_parsed_resume
+
+    with pytest.raises(ValidationError, match="phone"):
+        _validate_parsed_resume(
+            {"personalInfo": {"name": "林岚", "phone": {"number": "123"}}}
+        )

@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from app.llm import get_llm_config
+from app import nimi_worker_channel
 from e2e_monitor.judge import judge_variation
 from tests.evals.golden.cases import GOLDEN_CASES
 
@@ -22,12 +22,10 @@ from tests.evals.golden.cases import GOLDEN_CASES
 def _needs_key() -> None:
     if os.environ.get("RM_RUN_PAID_EVAL") != "1":
         pytest.skip("Set RM_RUN_PAID_EVAL=1 to enable generated paid evaluations")
-    try:
-        config = get_llm_config()
-    except Exception:
-        pytest.skip("No usable explicit evaluation provider configured")
-    if not config.api_key and config.provider not in ("ollama", "openai_compatible"):
-        pytest.skip("No LLM key configured for evaluation")
+    if not nimi_worker_channel.connected():
+        pytest.skip(
+            "This model evaluation requires an active supervised Resume Matcher worker."
+        )
 
 
 async def generate_tailoring(case: dict[str, Any]) -> dict[str, Any]:

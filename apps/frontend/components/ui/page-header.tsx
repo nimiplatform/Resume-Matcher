@@ -1,5 +1,5 @@
 import * as React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/lib/utils';
 import { buttonClass } from '@/components/ui/button';
@@ -18,10 +18,7 @@ function PageHeaderRoot({ className, children }: Children & { className?: string
 
 function Back({ href, children }: Children & { href: string }) {
   return (
-    <Link
-      href={href}
-      className={buttonClass({ variant: 'outline', size: 'sm', className: 'mb-8' })}
-    >
+    <Link to={href} className={buttonClass({ variant: 'outline', size: 'sm', className: 'mb-8' })}>
       <ArrowLeft aria-hidden="true" />
       {children}
     </Link>

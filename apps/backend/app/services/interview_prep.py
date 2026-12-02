@@ -5,9 +5,6 @@ from typing import Any
 
 from app.llm import (
     complete_json,
-    get_llm_config,
-    get_model_name,
-    get_safe_max_tokens,
 )
 from app.prompts import INTERVIEW_PREP_PROMPT, get_language_name
 from app.prompts.writing import FORCED_KEYWORDS_PREP_NOTE
@@ -122,12 +119,7 @@ async def generate_interview_prep(
         prompt += FORCED_KEYWORDS_PREP_NOTE.format(
             keywords=", ".join(forced_keywords[:30])
         )
-    config = get_llm_config()
-    max_tokens = get_safe_max_tokens(
-        get_model_name(config),
-        requested=8192,
-        config=config,
-    )
+    max_tokens = 8192
 
     result = await complete_json(
         prompt=prompt,

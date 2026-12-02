@@ -6,8 +6,9 @@ import { fetchResume, renameResume, setDefaultMasterResume } from '@/lib/api/res
 const push = vi.fn();
 const translate = (key: string) => key;
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
   useParams: () => ({ id: 'r1' }),
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: translate }) }));

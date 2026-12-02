@@ -1,0 +1,19 @@
+{
+  "extends": "./apps/frontend/tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "paths": { "@/*": ["./apps/frontend/*"] },
+    "types": ["node", "vite/client"],
+    "incremental": false
+  },
+  "include": [
+    "apps/frontend/app",
+    "apps/frontend/components",
+    "apps/frontend/hooks",
+    "apps/frontend/lib",
+    "src",
+    "print",
+    "vite*.ts"
+  ],
+  "exclude": ["node_modules", ".nimi", "**/*.test.*"]
+}

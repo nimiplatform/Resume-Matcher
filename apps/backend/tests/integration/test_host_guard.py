@@ -1,6 +1,6 @@
 """Requests for a host the app does not serve are rejected (DNS rebinding guard)."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -22,33 +22,31 @@ def _client(target: FastAPI = app) -> AsyncClient:
 
 
 class TestRealApp:
-    @patch("app.routers.config._log_llm_health_check", new_callable=AsyncMock)
     @patch("app.routers.config._save_config")
     @patch("app.routers.config._load_config", return_value={})
     async def test_config_put_for_a_foreign_host_is_rejected(
-        self, mock_load: MagicMock, mock_save: MagicMock, mock_log_health: AsyncMock
+        self, mock_load: MagicMock, mock_save: MagicMock
     ) -> None:
         async with _client() as client:
             resp = await client.put(
-                "/api/v1/config/llm-api-key",
-                json=OLLAMA_REDIRECT,
+                "/api/v1/config/features",
+                json={"enable_cover_letter": True},
                 headers={"Host": "attacker.example"},
             )
         assert resp.status_code == 400
         mock_save.assert_not_called()
 
-    @patch("app.routers.config._log_llm_health_check", new_callable=AsyncMock)
     @patch("app.routers.config._save_config")
     @patch("app.routers.config._load_config", return_value={})
     async def test_rebound_request_through_the_frontend_proxy_is_rejected(
-        self, mock_load: MagicMock, mock_save: MagicMock, mock_log_health: AsyncMock
+        self, mock_load: MagicMock, mock_save: MagicMock
     ) -> None:
         # The Next.js proxy sends the backend's own address as Host and the
         # browser's Host as X-Forwarded-Host.
         async with _client() as client:
             resp = await client.put(
-                "/api/v1/config/llm-api-key",
-                json=OLLAMA_REDIRECT,
+                "/api/v1/config/features",
+                json={"enable_cover_letter": True},
                 headers={
                     "Host": "127.0.0.1:8000",
                     "X-Forwarded-Host": "attacker.example:3000",

@@ -9,7 +9,10 @@ import {
 } from '@/lib/api/tracker';
 
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
+}));
 
 vi.mock('@/lib/api/tracker', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/tracker')>();

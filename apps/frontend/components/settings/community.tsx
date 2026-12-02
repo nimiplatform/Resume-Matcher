@@ -1,6 +1,6 @@
 'use client';
+import resumeLogo from '@/public/logo.svg?url';
 
-import Image from 'next/image';
 import { Info } from '@phosphor-icons/react';
 import { CommunityLinks } from '@/components/common/community-links';
 import { APP_VERSION } from '@/lib/config/version';
@@ -34,7 +34,7 @@ export function SettingsAbout() {
       </div>
 
       <div className="flex items-center gap-2 font-mono text-xs text-primary">
-        <Image src="/logo.svg" alt="" width={20} height={20} className="w-5 h-5" />
+        <img src={resumeLogo} alt="" width={20} height={20} className="w-5 h-5" />
         <span className="uppercase font-bold">Resume Matcher</span>
         <span className="text-steel">v{APP_VERSION}</span>
       </div>

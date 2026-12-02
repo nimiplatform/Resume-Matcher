@@ -67,3 +67,33 @@ vi.mock('motion/react', async () => {
     domAnimation: {},
   };
 });
+
+// Product routes render inside a hash router. Give isolated component tests
+// their own in-memory location while preserving each test's context wrapper.
+vi.mock('@testing-library/react', async (original) => {
+  const library = await original<typeof import('@testing-library/react')>();
+  const React = await import('react');
+  const { MemoryRouter } = await import('react-router-dom');
+  return {
+    ...library,
+    render: (
+      element: React.ReactNode,
+      options: import('@testing-library/react').RenderOptions = {}
+    ) => {
+      const Owner = options.wrapper;
+      const wrapper = ({ children }: { children: React.ReactNode }) =>
+        React.createElement(
+          MemoryRouter,
+          null,
+          Owner ? React.createElement(Owner, null, children) : children
+        );
+      return library.render(element, {
+        ...options,
+        reactStrictMode:
+          options.reactStrictMode ||
+          (React.isValidElement(element) && element.type === React.StrictMode),
+        wrapper,
+      });
+    },
+  };
+});

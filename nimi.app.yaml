@@ -1,0 +1,121 @@
+app_id: io.github.nimiplatform.resume-matcher
+public_slug: resume-matcher
+display_name: Resume Matcher
+version: 1.4.0
+profile: standalone
+manifest_role: submitted-input
+app_access: [runtime.consume, integration.provide, integration.consume]
+capability_contract_refs: [text.generate]
+required_standardized_feature_refs: []
+local_development:
+  electron:
+    host_source_directory: src-electron
+    renderer_origin: http://127.0.0.1:6154
+  web:
+    command: pnpm run dev:web-renderer
+    origin: https://resume-matcher.localhost:4454
+    redirect_uri: https://resume-matcher.localhost:4454/
+    client_id: io.github.nimiplatform.resume-matcher.web.dev
+    local:
+      origin: https://resume-matcher-local.localhost:4455
+      redirect_uri: https://resume-matcher-local.localhost:4455/
+      client_id: io.github.nimiplatform.resume-matcher.web.dev.local
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: "~/Library/Application Support/Resume Matcher/workspaces/"
+      purpose: SQLite resumes, job applications, settings and text extracted from uploads, separated by Nimi workspace.
+      expected_size_band: 1 MB–2 GB depending on the number and size of documents
+    - path_pattern: "%APPDATA%/Resume Matcher/workspaces/"
+      purpose: SQLite resumes, job applications, settings and text extracted from uploads, separated by Nimi workspace.
+      expected_size_band: 1 MB–2 GB depending on the number and size of documents
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: false
+    telemetry: []
+    third_party_account: none
+    user_content_sharing: none
+    commercial_features: []
+    sensitive_data_categories: [contacts]
+  high_impact_decision_uses: []
+metadata:
+  summary: Tailor your resume to a job description, review the edits, export a PDF and track the application.
+  icon: assets/app-icon.png
+  release_notes: RELEASE_NOTES.md
+  author: Saurabh Rai and Resume Matcher contributors
+  homepage_url: https://github.com/nimiplatform/Resume-Matcher
+  support_url: https://github.com/nimiplatform/Resume-Matcher/issues
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: creative-studio
+    secondary_genres: []
+    tag_ids: [editing, text, local-first]
+    brand: { accent_color: '#1D4ED8', surface_tone: light }
+    locales:
+      en:
+        display_name: Resume Matcher
+        tagline: Turn a master resume into a draft for the next application.
+        summary: Import your experience, review edits against a job description, prepare a PDF and keep track of the jobs you applied for.
+        highlights:
+          - id: master
+            title: Review the source resume
+            description: Import a document and check the extracted work history, education and skills before making a tailored copy.
+            showcase_id: master
+          - id: tailor
+            title: Choose how to tailor a draft
+            description: Paste the job description and choose the page limit, bullet count and tailoring intensity.
+            showcase_id: tailor
+      zh:
+        display_name: Resume Matcher 简历匹配
+        tagline: 用一份主简历，为下一次投递准备有针对性的草稿。
+        summary: 导入个人经历，对照职位描述审核修改，排版导出 PDF，并在看板中跟踪投递进度。
+        introduction_file: NIMI_APP.zh.md
+        highlights:
+          - id: master
+            title: 检查主简历
+            description: 导入文档后先核对工作经历、学历和技能，再以这份主简历为基础制作投递版本。
+            showcase_id: master
+          - id: tailor
+            title: 为一个岗位定制简历
+            description: 粘贴职位描述，选择页数、每段经历的要点数量和修改程度。
+            showcase_id: tailor
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt: {en: Resume Matcher with a sample resume, zh: Resume Matcher 与示例简历}
+      hero_banner:
+        default: assets/storefront/hero.webp
+        focal_point: {x: 0.51, y: 0.5}
+        alt: {en: A sample resume beside the Resume Matcher wordmark, zh: Resume Matcher 字标与虚构简历预览}
+      showcase:
+        - id: master
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: {en: Master resume, zh: 主简历}
+          caption: {en: A parsed sample document in the desktop resume viewer., zh: 桌面查看器中已完成解析的虚构简历。}
+          alt: {en: Resume viewer showing work experience and education for fictional applicant Lin Lan, zh: 查看器显示虚构求职者林岚的工作经历和教育背景}
+          default: assets/storefront/master.webp
+        - id: tailor
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: {en: Job-specific draft, zh: 岗位定制草稿}
+          caption: {en: A sample analyst role and the controls for tailoring intensity and length., zh: 示例分析师职位以及修改程度和简历长度设置。}
+          alt: {en: Tailoring form filled with a fictional job description, zh: 填有虚构职位描述的定制表单}
+          default: assets/storefront/tailor.webp

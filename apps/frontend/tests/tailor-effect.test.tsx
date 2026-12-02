@@ -11,7 +11,10 @@ const api = vi.hoisted(() => ({
 const t = (key: string) => key;
 // A stable router: the page re-loads its masters whenever `router` changes identity.
 const router = { push: vi.fn(), back: vi.fn() };
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => router.push,
+}));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t }) }));
 vi.mock('@/lib/api/resume', () => ({
   uploadJobDescriptions: api.upload,

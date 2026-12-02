@@ -25,7 +25,7 @@ class TestHealthEndpoint:
         assert resp.status_code == 200
         assert resp.json()["status"] == "healthy"
 
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
+    @patch("app.routers.health.request_host", new_callable=AsyncMock)
     async def test_health_is_independent_of_llm(self, mock_health, client):
         """/health is a liveness probe: it stays healthy even when the LLM is
         unhealthy, and must NOT call the provider. Readiness lives at /status.
@@ -34,7 +34,7 @@ class TestHealthEndpoint:
         version of this test asserted the deleted '/health returns degraded'
         behavior and failed silently because nothing ran the suite.
         """
-        mock_health.return_value = {"healthy": False, "error_code": "api_key_missing"}
+        mock_health.return_value = False
         async with client:
             resp = await client.get("/api/v1/health")
         assert resp.status_code == 200
@@ -46,13 +46,9 @@ class TestStatusEndpoint:
     """GET /api/v1/status"""
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
-    async def test_status_ready(self, mock_config, mock_health, mock_db, client):
-        mock_config.return_value = type(
-            "C", (), {"api_key": "sk-test", "provider": "openai"}
-        )()
-        mock_health.return_value = {"healthy": True}
+    @patch("app.routers.health.request_host", new_callable=AsyncMock)
+    async def test_status_ready(self, mock_health, mock_db, client):
+        mock_health.return_value = True
         mock_db.get_stats.return_value = {
             "total_resumes": 1,
             "total_jobs": 0,
@@ -68,15 +64,9 @@ class TestStatusEndpoint:
         assert data["has_master_resume"] is True
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
-    async def test_status_setup_required(
-        self, mock_config, mock_health, mock_db, client
-    ):
-        mock_config.return_value = type(
-            "C", (), {"api_key": "", "provider": "openai"}
-        )()
-        mock_health.return_value = {"healthy": False}
+    @patch("app.routers.health.request_host", new_callable=AsyncMock)
+    async def test_status_setup_required(self, mock_health, mock_db, client):
+        mock_health.return_value = False
         mock_db.get_stats.return_value = {
             "total_resumes": 0,
             "total_jobs": 0,
@@ -90,16 +80,12 @@ class TestStatusEndpoint:
         assert data["status"] == "setup_required"
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
+    @patch("app.routers.health.request_host", new_callable=AsyncMock)
     async def test_status_degrades_when_llm_check_fails(
-        self, mock_config, mock_health, mock_db, client
+        self, mock_health, mock_db, client
     ):
         """A failing LLM health probe degrades llm_healthy, not the endpoint:
         /status still returns 200 and the DB check still runs."""
-        mock_config.return_value = type(
-            "C", (), {"api_key": "sk-test", "provider": "openai"}
-        )()
         mock_health.side_effect = RuntimeError("llm boom")
         mock_db.get_stats.return_value = {
             "total_resumes": 2,
@@ -116,17 +102,13 @@ class TestStatusEndpoint:
         assert data["database_stats"]["total_resumes"] == 2
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
+    @patch("app.routers.health.request_host", new_callable=AsyncMock)
     async def test_status_degrades_when_db_stats_fails(
-        self, mock_config, mock_health, mock_db, client
+        self, mock_health, mock_db, client
     ):
         """A failing DB stats query degrades its fields, not the endpoint:
         /status still returns 200 and the LLM check still runs."""
-        mock_config.return_value = type(
-            "C", (), {"api_key": "sk-test", "provider": "openai"}
-        )()
-        mock_health.return_value = {"healthy": True}
+        mock_health.return_value = True
         mock_db.get_stats.side_effect = RuntimeError("db boom")
         async with client:
             resp = await client.get("/api/v1/status")
@@ -135,51 +117,3 @@ class TestStatusEndpoint:
         assert data["llm_healthy"] is True  # LLM check still ran
         assert data["has_master_resume"] is False
         assert data["database_stats"]["total_resumes"] == 0
-
-    @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
-    async def test_status_openai_compatible_is_configured_without_key(
-        self, mock_config, mock_health, mock_db, client
-    ):
-        """openai_compatible (like ollama) runs without an API key, so it must
-        report llm_configured=True to stay consistent with the health check."""
-        mock_config.return_value = type(
-            "C", (), {"api_key": "", "provider": "openai_compatible"}
-        )()
-        mock_health.return_value = {"healthy": True}
-        mock_db.get_stats.return_value = {
-            "total_resumes": 0,
-            "total_jobs": 0,
-            "total_improvements": 0,
-            "has_master_resume": False,
-        }
-        async with client:
-            resp = await client.get("/api/v1/status")
-        assert resp.status_code == 200
-        assert resp.json()["llm_configured"] is True
-
-    @patch("app.routers.health.db", new_callable=AsyncMock)
-    @patch("app.routers.health.check_llm_health", new_callable=AsyncMock)
-    @patch("app.routers.health.get_llm_config")
-    async def test_status_claude_cli_is_configured_without_key(
-        self, mock_config, mock_health, mock_db, client
-    ):
-        """claude_cli authenticates through the local `claude` login, so a blank
-        API key must still report llm_configured=True (and a ready status)."""
-        mock_config.return_value = type(
-            "C", (), {"api_key": "", "provider": "claude_cli"}
-        )()
-        mock_health.return_value = {"healthy": True}
-        mock_db.get_stats.return_value = {
-            "total_resumes": 1,
-            "total_jobs": 0,
-            "total_improvements": 0,
-            "has_master_resume": True,
-        }
-        async with client:
-            resp = await client.get("/api/v1/status")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["llm_configured"] is True
-        assert data["status"] == "ready"

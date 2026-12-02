@@ -16,7 +16,6 @@ dependencies = [
     "cryptography==50.0.2",
     "httpx==0.28.1",
     "PyJWT[crypto]==2.15.1",
-    "litellm==1.109.1",
     "markitdown[docx,pdf]==0.1.9",
     "pdfminer.six==20260107",
     "playwright==1.64.1",
@@ -103,3 +102,6 @@ markers = [
     "postgres: needs a PostgreSQL server; skipped without TEST_DATABASE_URL",
     "sqlite_only: exercises SQLite internals; skipped when TEST_DATABASE_URL is set",
 ]
+
+[dependency-groups]
+package = ["pyinstaller>=6,<7"]

@@ -26,9 +26,10 @@ const downloadResumePdf = vi.fn();
 const fetchJobDescription = vi.fn();
 let currentSearch = 'id=res-1';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(currentSearch),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams(currentSearch)],
+  useNavigate: () => vi.fn(),
 }));
 vi.mock('@/lib/api/resume', () => ({
   fetchResume: (...args: unknown[]) => fetchResume(...args),

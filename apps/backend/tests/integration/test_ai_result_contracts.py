@@ -251,17 +251,11 @@ async def test_regeneration_partial_failure_preserves_original_resume(
 async def test_schema_validation_retries_inside_complete_json(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    invalid = llm.litellm.ModelResponse(
-        choices=[{"message": {"content": "{}"}, "index": 0}]
-    )
-    valid = llm.litellm.ModelResponse(
-        choices=[{"message": {"content": '{"changes": []}'}, "index": 0}]
-    )
+    invalid = "{}"
+    valid = '{"changes": []}'
     router = AsyncMock()
-    router.acompletion.side_effect = [invalid, valid]
-    config = llm.LLMConfig(provider="openai", model="gpt-4o", api_key="synthetic")
-    monkeypatch.setattr(llm, "get_router", lambda _config=None: (router, config))
-    monkeypatch.setattr(llm, "_supports_json_mode", lambda _model: False)
+    router.side_effect = [invalid, valid]
+    monkeypatch.setattr(llm, "request", router)
 
     def require_changes(value: dict[str, Any]) -> dict[str, Any]:
         if "changes" not in value:
@@ -273,30 +267,21 @@ async def test_schema_validation_retries_inside_complete_json(
     )
 
     assert result == {"changes": []}
-    assert router.acompletion.await_count == 2
+    assert router.await_count == 2
 
 
 async def test_top_level_array_is_rejected_with_bounded_content_calls(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    response = llm.litellm.ModelResponse(
-        choices=[
-            {
-                "message": {"content": '[{"changes": []}, {"changes": []}]'},
-                "index": 0,
-            }
-        ]
-    )
+    response = '[{"changes": []}, {"changes": []}]'
     router = AsyncMock()
-    router.acompletion.return_value = response
-    config = llm.LLMConfig(provider="openai", model="gpt-4o", api_key="synthetic")
-    monkeypatch.setattr(llm, "get_router", lambda _config=None: (router, config))
-    monkeypatch.setattr(llm, "_supports_json_mode", lambda _model: False)
+    router.return_value = response
+    monkeypatch.setattr(llm, "request", router)
 
     with pytest.raises(ValueError, match="JSON object"):
         await llm.complete_json("synthetic", retries=1)
 
-    assert router.acompletion.await_count == 2
+    assert router.await_count == 2
 
 
 async def test_parser_schema_error_retries_then_accepts_sparse_resume(
@@ -306,31 +291,18 @@ async def test_parser_schema_error_retries_then_accepts_sparse_resume(
         {"personalInfo": {"name": "Sparse Candidate"}, "summary": "Engineer"}
     ).model_dump()
     responses = [
-        llm.litellm.ModelResponse(choices=[{"message": {"content": "{}"}, "index": 0}]),
-        llm.litellm.ModelResponse(
-            choices=[
-                {
-                    "message": {
-                        "content": ResumeData.model_validate(sparse).model_dump_json()
-                    },
-                    "index": 0,
-                }
-            ]
-        ),
+        "{}",
+        ResumeData.model_validate(sparse).model_dump_json(),
     ]
     router = AsyncMock()
-    router.acompletion.side_effect = responses
-    config = llm.LLMConfig(provider="openai", model="gpt-4o", api_key="synthetic")
-    monkeypatch.setattr(llm, "get_router", lambda _config=None: (router, config))
-    monkeypatch.setattr(llm, "_supports_json_mode", lambda _model: False)
-    monkeypatch.setattr(parser, "get_llm_config", lambda: config)
-    monkeypatch.setattr(parser, "get_safe_max_tokens", lambda *_args, **_kwargs: 4096)
+    router.side_effect = responses
+    monkeypatch.setattr(llm, "request", router)
 
     result = await parser.parse_resume_to_json("Sparse Candidate, Engineer")
 
     assert result["personalInfo"]["name"] == "Sparse Candidate"
     assert result["workExperience"] == []
-    assert router.acompletion.await_count == 2
+    assert router.await_count == 2
 
 
 @pytest.mark.parametrize(
@@ -463,18 +435,15 @@ async def test_diff_service_accepts_explicit_zero_diff_result(
 async def test_plain_completion_rejects_whitespace_only_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    response = llm.litellm.ModelResponse(
-        choices=[{"message": {"content": " \n\t"}, "index": 0}]
-    )
+    response = " \n\t"
     router = AsyncMock()
-    router.acompletion.return_value = response
-    config = llm.LLMConfig(provider="openai", model="gpt-4o", api_key="synthetic")
-    monkeypatch.setattr(llm, "get_router", lambda _config=None: (router, config))
+    router.return_value = response
+    monkeypatch.setattr(llm, "request", router)
 
-    with pytest.raises(ValueError, match="configuration"):
+    with pytest.raises(ValueError, match="no text"):
         await llm.complete("synthetic")
 
-    router.acompletion.assert_awaited_once()
+    router.assert_awaited_once()
 
 
 @pytest.mark.parametrize(

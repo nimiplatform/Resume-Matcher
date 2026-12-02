@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import {
   DndContext,
   DragEndEvent,
@@ -221,7 +221,7 @@ export function KanbanBoard() {
           this is a full-height working view, so the band stays short and the
           board keeps the height. Wraps onto more rows on narrow screens. */}
       <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3 border-b border-ink px-6 py-3">
-        <Link href="/dashboard" className={buttonClass({ variant: 'outline', size: 'sm' })}>
+        <Link to="/dashboard" className={buttonClass({ variant: 'outline', size: 'sm' })}>
           <ArrowLeft aria-hidden="true" />
           {t('nav.backToDashboard')}
         </Link>

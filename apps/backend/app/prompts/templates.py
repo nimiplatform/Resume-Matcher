@@ -68,7 +68,7 @@ RESUME_SCHEMA_EXAMPLE = """{
   ],
   "additional": {
     "technicalSkills": ["Python", "JavaScript", "AWS", "Docker"],
-    "languages": ["English (Native)", "Spanish (Conversational)"],
+    "languages": [],
     "certificationsTraining": ["AWS Solutions Architect"],
     "awards": ["Employee of the Year 2022"]
   },
@@ -134,7 +134,7 @@ IMPROVE_SCHEMA_EXAMPLE = """{
   ],
   "additional": {
     "technicalSkills": ["Python", "JavaScript", "AWS", "Docker"],
-    "languages": ["English (Native)", "Spanish (Conversational)"],
+    "languages": [],
     "certificationsTraining": ["AWS Solutions Architect"],
     "awards": ["Employee of the Year 2022"]
   },
@@ -172,7 +172,7 @@ Custom section types:
 - "stringList": Simple list of strings (e.g., hobbies, interests)
 
 Rules:
-- Use "" for missing text fields, [] for missing arrays, null for optional fields
+- Omit unavailable fields. Use "" for missing plain text such as phone and years, and [] for missing lists. Preserve dates printed next to an entry, including a single graduation year. List a language or proficiency only when the source states it.
 - Number IDs starting from 1
 - For workExperience, personalProjects, and custom itemList items, include descriptionStyles with one value for each description row. Use "bullet" for normal bullet rows and "plain" for rows that should render without a bullet marker (for example subheadings or standalone labels).
 - Format dates preserving the original precision. Keep months when present: "Jan 2020 - Dec 2023", "May 2021 - Present". Use "YYYY - YYYY" only when the source has no months.

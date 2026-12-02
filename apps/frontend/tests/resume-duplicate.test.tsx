@@ -12,8 +12,9 @@ const api = vi.hoisted(() => ({
   incrementResumes: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: api.push }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => api.push,
   useParams: () => ({ id: 'r1' }),
 }));
 vi.mock('@/lib/i18n', () => ({

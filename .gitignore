@@ -79,7 +79,10 @@ apps/backend/data/config.json
 skills-lock.json
 
 # AI assistant tool folders (personal workflow, not tracked)
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/nimi-app-lifecycle/
 .github/agents/
 .github/skills/
 .github/prompts/
@@ -156,3 +159,15 @@ config.json
 /docs/superpowers/
 /docs/agent/
 /docs/portable/
+
+# Nimi local development and build output
+/.nimi/local/
+/dist/
+/dist-web/
+/dist-electron/
+/dist-electron-package/
+/artifacts/
+/dist-print/
+
+!/apps/backend/uv.lock
+/nimi-web-*.zip

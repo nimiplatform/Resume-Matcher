@@ -4,9 +4,10 @@ import { downloadResumePdf, fetchResume } from '@/lib/api/resume';
 import { downloadBlobAsFile } from '@/lib/utils/download';
 import { Toaster, toast } from '@/components/ui/toaster';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams('id=a&tab=resume'),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams('id=a&tab=resume')],
+  useNavigate: () => vi.fn(),
 }));
 vi.mock('@/lib/api/resume', () => ({
   fetchResume: vi.fn(),

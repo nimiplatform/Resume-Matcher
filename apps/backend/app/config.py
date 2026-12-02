@@ -115,17 +115,8 @@ def _write_config_json(config: dict[str, Any]) -> None:
 
 
 def load_config_file() -> dict[str, Any]:
-    """Load non-secret configuration, with decrypted API keys injected.
-
-    API keys live in the encrypted SQLite store, not config.json. They are
-    injected here under ``api_keys`` so ``resolve_api_key(stored, provider)``
-    keeps resolving per-provider keys everywhere ``stored`` is built from this
-    function. ``save_config_file`` strips them again, so they never round-trip
-    back to disk.
-    """
-    config = _read_config_json()
-    config["api_keys"] = get_api_keys_from_config()
-    return config
+    """Read resume preferences without exposing historical key-store contents."""
+    return _read_config_json()
 
 
 def save_config_file(config: dict[str, Any]) -> None:
@@ -223,7 +214,7 @@ def migrate_legacy_keys() -> None:
 
     if legacy_single:
         # Map the active LLM provider to its key-store provider name.
-        provider = config.get("provider") or settings.llm_provider
+        provider = config.get("provider") or "openai"
         key_provider = _LEGACY_PROVIDER_KEY_MAP.get(provider, provider)
         if key_provider not in existing:
             db.set_api_key_ciphertext(key_provider, encrypt(legacy_single))
@@ -249,38 +240,6 @@ _LEGACY_PROVIDER_KEY_MAP: dict[str, str] = {
 }
 
 
-def _get_llm_api_key_with_fallback() -> str:
-    """Get LLM API key with fallback to config file.
-
-    Priority: Environment variable > config.json > empty string
-    """
-    import os
-
-    # First check environment variable
-    env_key = os.environ.get("LLM_API_KEY", "")
-    if env_key:
-        return env_key
-
-    # Fallback to config file based on provider
-    config_keys = get_api_keys_from_config()
-    provider = normalize_provider(os.environ.get("LLM_PROVIDER", "openai"))
-
-    # Map provider to config key
-    provider_map = {
-        "openai": "openai",
-        "azure_foundry": "azure_foundry",
-        "anthropic": "anthropic",
-        "gemini": "google",
-        "openrouter": "openrouter",
-        "deepseek": "deepseek",
-        "groq": "groq",
-        "ollama": "ollama",
-    }
-
-    config_provider = provider_map.get(provider, provider)
-    return config_keys.get(config_provider, "")
-
-
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -293,41 +252,6 @@ class Settings(BaseSettings):
     )
 
     # LLM Configuration
-    llm_provider: Literal[
-        "openai",
-        "openai_compatible",
-        "azure_foundry",
-        "anthropic",
-        "openrouter",
-        "gemini",
-        "deepseek",
-        "groq",
-        "ollama",
-        "claude_cli",
-        "chatgpt",
-        "agent",
-    ] = "openai"
-    llm_model: str = "gpt-5-nano-2025-08-07"
-    llm_api_key: str = ""
-    llm_api_base: str | None = None  # For Ollama or custom endpoints
-    log_llm: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "WARNING"
-
-    @field_validator("llm_provider", mode="before")
-    @classmethod
-    def set_default_provider(cls, v: Any) -> str:
-        """Default an empty provider to openai and ignore case and padding."""
-        if not v or (isinstance(v, str) and not v.strip()):
-            return "openai"
-        return normalize_provider(v)
-
-    @field_validator("log_llm", mode="before")
-    @classmethod
-    def normalize_log_llm_level(cls, v: Any) -> str:
-        """Normalize LiteLLM log level from environment values."""
-        value = "WARNING" if not v else str(v).strip().upper()
-        if value not in ALLOWED_LOG_LEVELS:
-            raise ValueError(f"Invalid LOG_LLM: {value}. Allowed: {ALLOWED_LOG_LEVELS}")
-        return value
 
     # Server Configuration
     host: str = "127.0.0.1"
@@ -375,15 +299,6 @@ class Settings(BaseSettings):
     # Anthropic Claude 3.7+, DeepSeek R1, etc.). None means "do not send the
     # param" — the default for maximum compatibility. LiteLLM drops this
     # parameter for providers that don't support it (via drop_params=True).
-    reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None
-
-    @field_validator("reasoning_effort", mode="before")
-    @classmethod
-    def normalize_reasoning_effort(cls, v: Any) -> Any:
-        """Treat empty string (common when env var is blank) as None."""
-        if isinstance(v, str) and not v.strip():
-            return None
-        return v
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -465,15 +380,6 @@ class Settings(BaseSettings):
     def config_path(self) -> Path:
         """Path to config storage file."""
         return self.data_dir / "config.json"
-
-    def get_effective_api_key(self) -> str:
-        """Get the effective API key with config file fallback.
-
-        Priority: Environment/settings value > config.json > empty string
-        """
-        if self.llm_api_key:
-            return self.llm_api_key
-        return _get_llm_api_key_with_fallback()
 
 
 settings = Settings()

@@ -94,16 +94,35 @@ class ControlledBrowser:
 @pytest.fixture(autouse=True)
 async def reset_renderer_state(
     monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[None]:
+) -> AsyncIterator[tuple[float, float]]:
     """Give each lifecycle test clean renderer and admission globals."""
     await pdf_module.close_pdf_renderer()
+    render_budget = pdf_module._PDF_RENDER_TIMEOUT_SECONDS
+    shutdown_reserve = pdf_module._PDF_CLEANUP_RESERVE_SECONDS
     monkeypatch.setattr(pdf_module, "_active_renders", 0, raising=False)
     monkeypatch.setattr(pdf_module, "_PDF_MAX_CONCURRENCY", 4, raising=False)
-    monkeypatch.setattr(pdf_module, "_PDF_RENDER_TIMEOUT_SECONDS", 2.0, raising=False)
-    monkeypatch.setattr(pdf_module, "_PDF_CLEANUP_RESERVE_SECONDS", 0.2, raising=False)
     monkeypatch.setattr(pdf_module, "_subprocess_supported", True)
-    yield
+    monkeypatch.setattr(pdf_module, "_PDF_RENDER_TIMEOUT_SECONDS", 2.0)
+    monkeypatch.setattr(pdf_module, "_PDF_CLEANUP_RESERVE_SECONDS", 0.2)
+    yield render_budget, shutdown_reserve
+    # Short request deadlines are part of the test. Restore the normal
+    # shutdown budget before pytest closes the loop that owns real Chromium.
+    monkeypatch.setattr(pdf_module, "_PDF_CLEANUP_RESERVE_SECONDS", shutdown_reserve)
     await pdf_module.close_pdf_renderer()
+    owners = set(pdf_module._background_owners)
+    if owners:
+        _, pending = await asyncio.wait(owners, timeout=shutdown_reserve)
+        assert not pending, "PDF shutdown left browser cleanup running at loop teardown"
+
+
+@pytest.fixture
+def real_browser_budget(
+    reset_renderer_state: tuple[float, float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise real Chromium cold starts with the application's configured budgets."""
+    render, cleanup = reset_renderer_state
+    monkeypatch.setattr(pdf_module, "_PDF_RENDER_TIMEOUT_SECONDS", render)
+    monkeypatch.setattr(pdf_module, "_PDF_CLEANUP_RESERVE_SECONDS", cleanup)
 
 
 async def _render_or_skip() -> bytes:
@@ -116,6 +135,7 @@ async def _render_or_skip() -> bytes:
         raise
 
 
+@pytest.mark.usefixtures("real_browser_budget")
 async def test_disconnected_cached_browser_is_replaced_automatically() -> None:
     """Closing the owned browser must not poison the next real render."""
     first = await _render_or_skip()
@@ -133,6 +153,7 @@ async def test_disconnected_cached_browser_is_replaced_automatically() -> None:
     assert pdf_module._browser is not None and pdf_module._browser.is_connected()
 
 
+@pytest.mark.usefixtures("real_browser_budget")
 async def test_simultaneous_recovery_callers_install_one_browser(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

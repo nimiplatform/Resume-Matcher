@@ -105,9 +105,9 @@
       "pending": "Pendiente"
     },
     "llmNotConfiguredTitle": "[ LLM NO CONFIGURADO ]",
-    "llmNotConfiguredMessage": "> Faltan claves API. La personalización del currículum está deshabilitada hasta configurarlo en Ajustes.",
+    "llmNotConfiguredMessage": "Selecciona un modelo de generación de texto de Nimi en Ajustes para adaptar tu currículum.",
     "setupRequiredTitle": "[ CONFIGURACIÓN REQUERIDA ]",
-    "setupRequiredMessage": "> Configura la clave API en Ajustes para habilitar la personalización del currículum.",
+    "setupRequiredMessage": "Selecciona un modelo de generación de texto de Nimi en Ajustes para adaptar tu currículum.",
     "uploadDialog": {
       "success": "Currículum subido con éxito.",
       "successMaster": "Currículum subido y establecido como maestro.",
@@ -816,9 +816,9 @@
     "suggestions": "Sugerencias",
     "keywords": "Palabras Clave a Incluir",
     "setupRequiredTitle": "[ CONFIGURACIÓN REQUERIDA ]",
-    "noApiKeyMessage": "> No hay clave API configurada. La personalización requiere un proveedor LLM.",
-    "configureApiKey": "Configurar clave API",
-    "configureApiKeyFirst": "Configura primero la clave API",
+    "noApiKeyMessage": "Selecciona un modelo de generación de texto de Nimi en Ajustes para adaptar tu currículum.",
+    "configureApiKey": "Elegir un modelo de texto",
+    "configureApiKeyFirst": "Elegir un modelo de texto",
     "charactersCount": "{count} caracteres",
     "footerTagline": "MOTOR DE OPTIMIZACIÓN CON IA",
     "diffModal": {

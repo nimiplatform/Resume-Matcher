@@ -1,5 +1,9 @@
 # CLAUDE.md - Frontend (apps/frontend)
 
+## Nimi branch development
+
+Use the root README's Nimi development entry. Run the product with `pnpm dev` in this repository and run `pnpm exec nimi-app test` for its frontend and backend suites. Select the model through Nimi in Settings. The upstream provider and standalone-server setup notes below describe the upstream baseline.
+
 > Frontend deep-dive for Claude Code. Read the repo-root [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md) and [`docs/agent/README.md`](../../docs/agent/README.md) first for project-wide context. This file goes deeper on the Next.js app only.
 
 **Stack:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (strict) · Tailwind CSS v4 · no UI framework (hand-rolled `components/ui`). Import alias `@/*` → `apps/frontend/*`.

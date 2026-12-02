@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense, useCallback, useMemo, useRef } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { type ResumeData } from '@/components/dashboard/resume-component';
 import { ResumeForm } from './resume-form';
 import { FormattingControls } from './formatting-controls';
@@ -36,8 +36,6 @@ import { PaginatedPreview } from '@/components/preview';
 import {
   downloadResumePdf,
   downloadCoverLetterPdf,
-  getResumePdfUrl,
-  getCoverLetterPdfUrl,
   fetchResume,
   updateResume,
   updateCoverLetter,
@@ -58,7 +56,7 @@ import { useTranslations } from '@/lib/i18n';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 import { useLanguage } from '@/lib/context/language-context';
-import { buildResumeFilename, downloadBlobAsFile, openUrlInNewTab } from '@/lib/utils/download';
+import { buildResumeFilename, downloadBlobAsFile } from '@/lib/utils/download';
 import { normalizeResumeForRender, normalizeResumeForSave } from '@/lib/utils/resume-normalization';
 import {
   buildResumeDraft,
@@ -284,8 +282,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const improvedCoverLetter = improvedData?.data?.cover_letter;
   const improvedOutreach = improvedData?.data?.outreach_message;
   const improvedInterviewPrep = improvedData?.data?.interview_prep ?? null;
-  const searchParams = useSearchParams();
-  const router = useRouter();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const resumeId = searchParams.get('id');
   // Monotonic edit counter. It is deliberately never reset: two savers can be
   // in flight (a queued manual flush behind an autosave), and resetting it to 0
@@ -1266,7 +1264,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     const resumeDidSave = await flushResumeChanges(true);
     const attachmentsDidSave = await flushAttachmentChanges();
     if (resumeDidSave && attachmentsDidSave) {
-      router.push('/dashboard');
+      navigate('/dashboard');
     } else {
       setShowLeaveWithLocalDraftDialog(true);
     }
@@ -1274,7 +1272,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   const handleLeaveWithLocalDraft = () => {
     setShowLeaveWithLocalDraftDialog(false);
-    router.push('/dashboard');
+    navigate('/dashboard');
   };
 
   const handleStartRegenerate = async () => {
@@ -1304,14 +1302,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       toast.success(t('builder.alerts.downloadSuccess'));
     } catch (error) {
       console.error('Failed to download resume:', error);
-      if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
-        const fallbackUrl = getResumePdfUrl(resumeId, templateSettings, uiLanguage);
-        const didOpen = openUrlInNewTab(fallbackUrl);
-        if (!didOpen) {
-          showNotification(t('common.popupBlocked', { url: fallbackUrl }), 'warning');
-        }
-        return;
-      }
       let errorMessage = t('builder.alerts.downloadFailed');
       if (error instanceof Error && error.message) {
         errorMessage = `${t('builder.alerts.downloadFailed')}: ${error.message}`;
@@ -1442,14 +1432,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       downloadBlobAsFile(blob, filename);
     } catch (error) {
       console.error('Failed to download cover letter:', error);
-      if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
-        const fallbackUrl = getCoverLetterPdfUrl(resumeId, templateSettings.pageSize, uiLanguage);
-        const didOpen = openUrlInNewTab(fallbackUrl);
-        if (!didOpen) {
-          showNotification(t('common.popupBlocked', { url: fallbackUrl }), 'warning');
-        }
-        return;
-      }
       const errorMessage = error instanceof Error ? error.message : t('common.unknown');
       showNotification(
         t('builder.alerts.coverLetterDownloadFailed', { error: errorMessage }),
@@ -2300,7 +2282,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 };
 
 const ResumeBuilderDocument = ({ agentMode }: ResumeBuilderProps) => {
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   // Query-only navigation can retain this page. Remount the editor at the
   // document boundary so every baseline, queue and draft belongs to one ID.
   return <ResumeBuilderContent key={searchParams.get('id') ?? 'new'} agentMode={agentMode} />;

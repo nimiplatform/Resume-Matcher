@@ -17,8 +17,9 @@ const decrementResumes = vi.fn();
 const setHasMasterResume = vi.fn();
 const translate = (key: string) => key;
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
   useParams: () => ({ id: route.resumeId }),
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: translate }) }));
@@ -85,13 +86,7 @@ describe('resume viewer operation errors', () => {
     await act(async () => downloadButton.click());
 
     expect(await screen.findByText('resumeViewer.downloadFailedTitle')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        failure instanceof TypeError
-          ? 'common.popupBlocked'
-          : 'resumeViewer.errors.failedToDownload'
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByText('resumeViewer.errors.failedToDownload')).toBeInTheDocument();
     mockedDownload.mockResolvedValue(new Blob(['pdf']));
     await act(async () => screen.getByRole('button', { name: 'common.retry' }).click());
     expect(mockedDownload).toHaveBeenCalledTimes(2);

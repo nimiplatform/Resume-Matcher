@@ -1,30 +1,23 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsPage from '@/app/(default)/settings/page';
 import { FeaturePromptsError } from '@/lib/api/config';
 import { EffectsProvider, useEffectsEnabled } from '@/lib/context/effects-context';
 
 const api = vi.hoisted(() => ({
-  fetchLlmConfig: vi.fn(),
-  updateLlmConfig: vi.fn(),
-  fetchApiKeyStatus: vi.fn(),
+  fetchPromptConfig: vi.fn(),
+  fetchFeaturePrompts: vi.fn(),
   fetchFeatureConfig: vi.fn(),
-  testLlmConnection: vi.fn(),
   updateFeaturePrompts: vi.fn(),
   refreshStatus: vi.fn(),
   setUiLanguage: vi.fn(),
   setContentLanguage: vi.fn(),
-  fetchChatGptStatus: vi.fn(),
-  fetchChatGptModels: vi.fn(),
   unavailable: () => Promise.reject(new Error('not under test')),
 }));
 // Module-level so the page's load effect (deps: [t]) runs once.
 const t = (key: string) => key;
 // The picker label comes from i18n (the mocked t returns the key).
-const CLAUDE_CLI_LABEL = 'settings.llmConfiguration.claudeCliShortName';
-const CHATGPT_LABEL = 'settings.llmConfiguration.chatgptShortName';
-const AGENT_LABEL = 'settings.llmConfiguration.agentShortName';
 let currentStatus: typeof systemStatus | null = null;
 const systemStatus = {
   status: 'setup_required' as const,
@@ -65,58 +58,36 @@ vi.mock('@/lib/api/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/config')>();
   return {
     ...actual,
-    fetchLlmConfig: api.fetchLlmConfig,
-    updateLlmConfig: api.updateLlmConfig,
-    fetchApiKeyStatus: api.fetchApiKeyStatus,
-    updateApiKeys: api.unavailable,
-    testLlmConnection: api.testLlmConnection,
     fetchFeatureConfig: api.fetchFeatureConfig,
     updateFeaturePrompts: api.updateFeaturePrompts,
-    fetchPromptConfig: api.unavailable,
-    fetchFeaturePrompts: api.unavailable,
-  };
-});
-
-vi.mock('@/lib/api/chatgpt', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/api/chatgpt')>();
-  return {
-    ...actual,
-    fetchChatGptStatus: api.fetchChatGptStatus,
-    fetchChatGptModels: api.fetchChatGptModels,
+    fetchPromptConfig: api.fetchPromptConfig,
+    fetchFeaturePrompts: api.fetchFeaturePrompts,
   };
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.fetchChatGptStatus.mockResolvedValue({ connected: false, email: null, plan_declined: false });
-  api.fetchChatGptModels.mockResolvedValue([]);
   currentStatus = systemStatus;
-  api.fetchLlmConfig.mockResolvedValue({
-    provider: 'openai',
-    model: 'gpt-5-nano',
-    api_base: null,
-    reasoning_effort: null,
-  });
-  api.fetchApiKeyStatus.mockResolvedValue({
-    providers: [{ provider: 'openai', configured: true, masked_key: 'sk-…1234' }],
-  });
-  api.updateLlmConfig.mockResolvedValue({});
   api.refreshStatus.mockResolvedValue(undefined);
   // Per-test overrides must not leak: reset to "unavailable" every time.
-  api.fetchFeatureConfig.mockImplementation(api.unavailable);
-  api.testLlmConnection.mockImplementation(api.unavailable);
+  api.fetchFeatureConfig.mockResolvedValue({
+    enable_cover_letter: false,
+    enable_outreach_message: false,
+    enable_interview_prep: false,
+  });
+  api.fetchPromptConfig.mockResolvedValue({ prompt_options: [], default_prompt_id: 'keywords' });
+  api.fetchFeaturePrompts.mockResolvedValue({
+    cover_letter_prompt: '',
+    outreach_message_prompt: '',
+    cover_letter_default: '',
+    outreach_message_default: '',
+  });
 });
 
 async function renderLoaded() {
   render(<SettingsPage />);
   // The saved-key list only appears once the load effect has resolved.
-  await screen.findByRole('button', { name: 'settings.apiKeys.deleteAria' });
-}
-
-/** Pick a subscription provider and accept the risk dialog it opens. */
-function chooseSubscription(providers: HTMLElement, label: string) {
-  fireEvent.click(within(providers).getByRole('radio', { name: label }));
-  fireEvent.click(screen.getByRole('button', { name: 'settings.subscriptionRisk.accept' }));
+  await screen.findByText('settings.contentGeneration.title');
 }
 
 /** A StatusIndicator label: its sibling is the 12px square, never an icon. */
@@ -137,7 +108,6 @@ describe('settings page (Swiss sweep)', () => {
     const sections = screen.getAllByRole('heading', { level: 2 });
     expect(sections.map((h) => h.textContent)).toEqual([
       'settings.systemStatus.title',
-      'settings.llmConfigurationTitle',
       'settings.contentGeneration.title',
       'settings.languageTitle',
       'settings.display.title',
@@ -151,13 +121,6 @@ describe('settings page (Swiss sweep)', () => {
     }
   });
 
-  it('flags missing setup with a warning Alert', async () => {
-    await renderLoaded();
-    const alert = screen.getByText('settings.setupRequired.title').closest('[role="alert"]');
-    expect(alert).toHaveClass('border-warning', 'bg-warning-tint');
-    expectStatusSquare(screen.getByText('settings.setupRequired.title'), 'bg-warning');
-  });
-
   it('reports status with a labelled square, not an icon', async () => {
     await renderLoaded();
     expectStatusSquare(screen.getByText('settings.statusValues.healthy'), 'bg-success');
@@ -166,22 +129,8 @@ describe('settings page (Swiss sweep)', () => {
     expectStatusSquare(screen.getByText('settings.footer.status.setupRequired'), 'bg-warning');
   });
 
-  it('chooses provider and languages through labelled radiogroups', async () => {
+  it('chooses languages through labelled radiogroups', async () => {
     await renderLoaded();
-
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    expect(within(providers).getByRole('radio', { name: 'OpenAI' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    fireEvent.click(within(providers).getByRole('radio', { name: 'Anthropic' }));
-    expect(within(providers).getByRole('radio', { name: 'Anthropic' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(screen.getByLabelText('settings.llmConfiguration.modelLabel')).toHaveValue(
-      'claude-haiku-4-5-20251001'
-    );
 
     const ui = screen.getByRole('radiogroup', { name: 'settings.uiLanguage' });
     fireEvent.click(within(ui).getByRole('radio', { name: 'Español' }));
@@ -192,388 +141,6 @@ describe('settings page (Swiss sweep)', () => {
     expect(api.setContentLanguage).toHaveBeenCalledWith('es');
   });
 
-  it('offers the Claude subscription provider in the picker', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-
-    chooseSubscription(providers, CLAUDE_CLI_LABEL);
-
-    expect(within(providers).getByRole('radio', { name: CLAUDE_CLI_LABEL })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-  });
-
-  it('replaces the key, endpoint and effort fields with a note and a model picker for the Claude subscription', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    expect(document.getElementById('apiKey')).not.toBeNull();
-
-    chooseSubscription(providers, CLAUDE_CLI_LABEL);
-
-    expect(document.getElementById('apiKey')).toBeNull();
-    expect(document.getElementById('apiBase')).toBeNull();
-    // The model is a picker of Claude Code aliases, not a free-text field.
-    expect(document.getElementById('model')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: /settings\.llmConfiguration\.modelLabel/ })
-    ).toHaveTextContent('settings.llmConfiguration.claudeCliDefaultModel');
-    expect(screen.queryByText('settings.llmConfiguration.reasoningEffortLabel')).toBeNull();
-    expect(
-      screen.getByText('settings.llmConfiguration.claudeCliNote').closest('[role="status"]')
-    ).not.toBeNull();
-
-    // Switching back restores the full form and drops the note.
-    fireEvent.click(within(providers).getByRole('radio', { name: 'OpenAI' }));
-    expect(document.getElementById('apiKey')).not.toBeNull();
-    expect(screen.queryByText('settings.llmConfiguration.claudeCliNote')).toBeNull();
-  });
-
-  it('switches to the coding agent without a risk prompt, key, model or connection test', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-
-    fireEvent.click(within(providers).getByRole('radio', { name: AGENT_LABEL }));
-
-    // Agent mode is the route the risk dialog recommends, so it does not ask.
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(providers).getByRole('radio', { name: AGENT_LABEL })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(document.getElementById('apiKey')).toBeNull();
-    expect(document.getElementById('apiBase')).toBeNull();
-    expect(document.getElementById('model')).toBeNull();
-    expect(screen.queryByText('settings.llmConfiguration.reasoningEffortLabel')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'settings.llmConfiguration.testConnection' })
-    ).toBeNull();
-    expect(screen.getByText('settings.llmConfiguration.agentNote')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'settings.llmConfiguration.agentGuideLink' })
-    ).toHaveAttribute(
-      'href',
-      expect.stringContaining('SETUP.md#use-resume-matcher-with-a-coding-agent')
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-    await waitFor(() =>
-      expect(api.updateLlmConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ provider: 'agent' })
-      )
-    );
-  });
-
-  it('warns that the Claude subscription route is unofficial only while it is selected', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    expect(screen.queryByText('settings.llmConfiguration.claudeCliWarning')).toBeNull();
-
-    chooseSubscription(providers, CLAUDE_CLI_LABEL);
-
-    // Alert tone="warning" renders role="alert" with the 2px warning border.
-    const warning = screen
-      .getByText('settings.llmConfiguration.claudeCliWarning')
-      .closest('[role="alert"]');
-    expect(warning).not.toBeNull();
-    expect(warning).toHaveClass('border-2', 'border-warning', 'bg-warning-tint');
-    expect(warning).toHaveTextContent('settings.llmConfiguration.claudeCliWarningTitle');
-    expect(warning).toHaveTextContent('settings.llmConfiguration.communityBuilt');
-
-    fireEvent.click(within(providers).getByRole('radio', { name: 'OpenAI' }));
-    expect(screen.queryByText('settings.llmConfiguration.claudeCliWarning')).toBeNull();
-  });
-
-  it('shows the ChatGPT plan sign-in panel and preview note only while it is selected', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    expect(screen.queryByText('settings.llmConfiguration.chatgptWarning')).toBeNull();
-
-    chooseSubscription(providers, CHATGPT_LABEL);
-
-    // Not signed in: the panel offers Continue with ChatGPT instead of a key field.
-    expect(
-      await screen.findByRole('button', { name: 'settings.chatgpt.continue' })
-    ).toBeInTheDocument();
-    expect(screen.getByText('settings.chatgpt.notConnected')).toBeInTheDocument();
-    expect(document.getElementById('apiKey')).toBeNull();
-    expect(screen.getByRole('link', { name: 'settings.chatgpt.manageUsage' })).toHaveAttribute(
-      'href',
-      'https://chatgpt.com/settings/usage'
-    );
-    const note = screen
-      .getByText('settings.llmConfiguration.chatgptWarning')
-      .closest('[role="alert"]');
-    expect(note).toHaveClass('border-2', 'border-warning', 'bg-warning-tint');
-    expect(note).toHaveTextContent('settings.llmConfiguration.chatgptWarningTitle');
-    expect(note).toHaveTextContent('settings.llmConfiguration.communityBuilt');
-
-    fireEvent.click(within(providers).getByRole('radio', { name: 'OpenAI' }));
-    expect(screen.queryByText('settings.llmConfiguration.chatgptWarning')).toBeNull();
-    expect(document.getElementById('apiKey')).not.toBeNull();
-  });
-
-  it('keeps Save off, with a hint, while ChatGPT is not connected', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    chooseSubscription(providers, CHATGPT_LABEL);
-
-    const hint = await screen.findByText('settings.chatgpt.connectToSave');
-    const save = screen.getByRole('button', { name: 'common.save' });
-    expect(save).toBeDisabled();
-    expect(save).toHaveAttribute('aria-describedby', hint.id);
-    expect(api.updateLlmConfig).not.toHaveBeenCalled();
-
-    // Back to a key provider: Save works again and the hint is gone.
-    fireEvent.click(within(providers).getByRole('radio', { name: 'OpenAI' }));
-    expect(screen.getByRole('button', { name: 'common.save' })).toBeEnabled();
-    expect(screen.queryByText('settings.chatgpt.connectToSave')).toBeNull();
-  });
-
-  it('allows saving the ChatGPT provider once the account is connected', async () => {
-    api.fetchChatGptStatus.mockResolvedValue({
-      connected: true,
-      email: 'me@example.com',
-      plan_declined: false,
-    });
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    chooseSubscription(providers, CHATGPT_LABEL);
-
-    expect(await screen.findByText('settings.chatgpt.connected')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'common.save' })).toBeEnabled());
-    expect(screen.queryByText('settings.chatgpt.connectToSave')).toBeNull();
-  });
-
-  it('announces the setup warning once: a status label inside an alert is not a second region', async () => {
-    await renderLoaded();
-    const label = screen.getByText('settings.setupRequired.title');
-    expect(label.closest('[role="alert"]')).not.toBeNull();
-    expect(label.closest('[role="status"]')).toBeNull();
-  });
-
-  it.each([
-    [CLAUDE_CLI_LABEL, 'settings.subscriptionRisk.claudeCli'],
-    [CHATGPT_LABEL, 'settings.subscriptionRisk.chatgpt'],
-  ])('asks before switching to %s and stays put on "take me back"', async (label, copy) => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-
-    fireEvent.click(within(providers).getByRole('radio', { name: label }));
-
-    const dialog = screen.getByRole('dialog', { name: `${copy}.title` });
-    expect(dialog).toHaveTextContent(`${copy}.risk`);
-    expect(dialog).toHaveTextContent('settings.subscriptionRisk.mcpTitle');
-    expect(
-      within(dialog).getByRole('link', { name: 'settings.subscriptionRisk.mcpLink' })
-    ).toHaveAttribute(
-      'href',
-      expect.stringContaining('SETUP.md#use-resume-matcher-with-a-coding-agent')
-    );
-    // Nothing switches until the user accepts.
-    expect(within(providers).getByRole('radio', { name: 'OpenAI' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'settings.subscriptionRisk.back' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(providers).getByRole('radio', { name: 'OpenAI' })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(document.getElementById('apiKey')).not.toBeNull();
-  });
-
-  it('switches to the subscription provider once the risk is accepted', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-
-    chooseSubscription(providers, CLAUDE_CLI_LABEL);
-
-    expect(within(providers).getByRole('radio', { name: CLAUDE_CLI_LABEL })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('saves the Claude Code model chosen in the picker', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    chooseSubscription(providers, CLAUDE_CLI_LABEL);
-
-    fireEvent.click(screen.getByRole('button', { name: /settings\.llmConfiguration\.modelLabel/ }));
-    fireEvent.click(screen.getByRole('option', { name: 'Sonnet' }));
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-
-    await waitFor(() =>
-      expect(api.updateLlmConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ provider: 'claude_cli', model: 'sonnet' })
-      )
-    );
-  });
-
-  it('shows a stored full Claude model name, and Claude Code default for anything else', async () => {
-    api.fetchLlmConfig.mockResolvedValue({
-      provider: 'claude_cli',
-      model: 'claude-sonnet-5-5',
-      api_base: null,
-      reasoning_effort: null,
-    });
-    const { unmount } = render(<SettingsPage />);
-    const picker = await screen.findByRole('button', {
-      name: /settings\.llmConfiguration\.modelLabel/,
-    });
-    await waitFor(() => expect(picker).toHaveTextContent('claude-sonnet-5-5'));
-    unmount();
-
-    // A stale LLM_MODEL from .env is not forwarded to the CLI, so it runs the default.
-    api.fetchLlmConfig.mockResolvedValue({
-      provider: 'claude_cli',
-      model: 'gpt-5-nano-2025-08-07',
-      api_base: null,
-      reasoning_effort: null,
-    });
-    render(<SettingsPage />);
-    const fallback = await screen.findByRole('button', {
-      name: /settings\.llmConfiguration\.modelLabel/,
-    });
-    await waitFor(() =>
-      expect(fallback).toHaveTextContent('settings.llmConfiguration.claudeCliDefaultModel')
-    );
-  });
-
-  it('keeps a stored full Claude model name selectable after choosing another model', async () => {
-    api.fetchLlmConfig.mockResolvedValue({
-      provider: 'claude_cli',
-      model: 'claude-sonnet-5-5',
-      api_base: null,
-      reasoning_effort: null,
-    });
-    render(<SettingsPage />);
-    const picker = await screen.findByRole('button', {
-      name: /settings\.llmConfiguration\.modelLabel/,
-    });
-    await waitFor(() => expect(picker).toHaveTextContent('claude-sonnet-5-5'));
-
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('option', { name: 'Sonnet' }));
-    fireEvent.click(picker);
-    fireEvent.click(screen.getByRole('option', { name: 'claude-sonnet-5-5' }));
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-
-    await waitFor(() =>
-      expect(api.updateLlmConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ provider: 'claude_cli', model: 'claude-sonnet-5-5' })
-      )
-    );
-  });
-
-  it('shows a stored alias in any case or padding, as the backend runs it', async () => {
-    api.fetchLlmConfig.mockResolvedValue({
-      provider: 'claude_cli',
-      model: ' Opus ',
-      api_base: null,
-      reasoning_effort: null,
-    });
-    render(<SettingsPage />);
-
-    const picker = await screen.findByRole('button', {
-      name: /settings\.llmConfiguration\.modelLabel/,
-    });
-    await waitFor(() => expect(picker).toHaveTextContent('Opus'));
-    expect(picker).not.toHaveTextContent('settings.llmConfiguration.claudeCliDefaultModel');
-  });
-
-  it('keeps a stored claude_cli provider instead of falling back to OpenAI', async () => {
-    api.fetchLlmConfig.mockResolvedValue({
-      provider: 'claude_cli',
-      model: 'claude_cli',
-      api_base: null,
-      reasoning_effort: null,
-    });
-    render(<SettingsPage />);
-
-    const providers = await screen.findByRole('radiogroup', { name: 'settings.providerLabel' });
-    expect(await within(providers).findByRole('radio', { name: CLAUDE_CLI_LABEL })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
-    expect(within(providers).getByRole('radio', { name: 'OpenAI' })).toHaveAttribute(
-      'aria-checked',
-      'false'
-    );
-    // Already chosen and accepted earlier: loading it does not ask again.
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('shows a monochrome brand mark on each provider segment except OpenAI-compatible', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-
-    for (const name of [
-      'OpenAI',
-      'Azure',
-      'Anthropic',
-      'OpenRouter',
-      'Google',
-      'DeepSeek',
-      'Groq',
-      'Ollama',
-      CLAUDE_CLI_LABEL,
-    ]) {
-      const mark = within(providers).getByRole('radio', { name }).querySelector('svg');
-      expect(mark, `${name} mark`).not.toBeNull();
-      // Decorative beside the visible name; sized by the caller; paints with the segment's text colour.
-      expect(mark).toHaveAttribute('aria-hidden', 'true');
-      expect(mark).toHaveClass('size-4');
-      for (const shape of Array.from(mark!.children)) {
-        expect(shape).toHaveAttribute('fill', 'currentColor');
-      }
-    }
-    expect(
-      within(providers).getByRole('radio', { name: 'OpenAI-Compatible' }).querySelector('svg')
-    ).toBeNull();
-
-    // The selected segment is ink with white text; the mark sits inside it and inherits that colour.
-    expect(within(providers).getByRole('radio', { name: 'OpenAI' })).toHaveClass(
-      'bg-ink',
-      'text-white'
-    );
-  });
-
-  it('swaps the Save label for Saved after a successful save', async () => {
-    await renderLoaded();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-    });
-    expect(api.updateLlmConfig).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('button', { name: 'common.saved' })).toBeInTheDocument();
-  });
-
-  it('marks saved keys with a status label and destructive outline actions', async () => {
-    await renderLoaded();
-    const savedKey = screen.getByText('sk-…1234').closest('li') as HTMLElement;
-    expectStatusSquare(within(savedKey).getByText('OpenAI'), 'bg-success');
-    expect(
-      within(savedKey).getByRole('button', { name: 'settings.apiKeys.deleteAria' })
-    ).toHaveClass('border-destructive', 'text-destructive');
-
-    expect(screen.getByRole('button', { name: 'settings.clearApiKeys' })).toHaveClass(
-      'border-destructive',
-      'text-destructive'
-    );
-    const dangerCards = screen
-      .getAllByRole('heading', { level: 3 })
-      .filter((h) =>
-        ['settings.clearApiKeys', 'settings.resetDatabase'].includes(h.textContent ?? '')
-      );
-    expect(dangerCards).toHaveLength(2);
-    for (const heading of dangerCards) expect(heading).toHaveClass('font-serif', 'text-ink');
-  });
-
   it('sits in the narrow frame and lets its form columns fill it', async () => {
     api.fetchFeatureConfig.mockResolvedValue({
       enable_cover_letter: true,
@@ -581,7 +148,7 @@ describe('settings page (Swiss sweep)', () => {
       enable_interview_prep: false,
     });
     const { container } = render(<SettingsPage />);
-    await screen.findByRole('button', { name: 'settings.apiKeys.deleteAria' });
+    await screen.findByText('settings.contentGeneration.title');
 
     const frame = screen.getByRole('heading', { level: 1 }).closest('.shadow-sw-lg') as HTMLElement;
     expect(frame).toHaveClass('max-w-4xl');
@@ -589,10 +156,6 @@ describe('settings page (Swiss sweep)', () => {
 
     // No inner column cap: fields and prompts fill the frame instead of leaving a gap.
     expect(container.querySelector('.max-w-3xl')).toBeNull();
-    const llmFields = screen
-      .getByLabelText('settings.llmConfiguration.modelLabel')
-      .closest('.grid') as HTMLElement;
-    expect(llmFields).toHaveClass('gap-6');
     const promptBody = screen.getByText('settings.contentGeneration.description')
       .parentElement as HTMLElement;
     for (const id of ['coverLetterPrompt', 'outreachPrompt']) {
@@ -611,23 +174,8 @@ describe('settings page (Swiss sweep)', () => {
   });
 
   it('gives nested boxes the nested shadow and keeps solid ink for controls', async () => {
-    api.testLlmConnection.mockResolvedValue({
-      healthy: true,
-      provider: 'openai',
-      model: 'gpt-5-nano',
-      test_prompt: 'ping prompt',
-      model_output: 'pong output',
-      reasoning_content: 'thinking trace',
-    });
     const { container } = render(<SettingsPage />);
-    await screen.findByRole('button', { name: 'settings.apiKeys.deleteAria' });
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'settings.llmConfiguration.testConnection' })
-      );
-    });
-    await screen.findByText('settings.llmConfiguration.connectionSuccessful');
-
+    await screen.findByText('settings.contentGeneration.title');
     const statBoxes = [
       'settings.statusCards.llm',
       'settings.statusCards.database',
@@ -636,11 +184,7 @@ describe('settings page (Swiss sweep)', () => {
       'settings.statusCards.improvements',
       'settings.statusCards.masterResume',
     ].map((label) => screen.getByText(label).closest('.border') as HTMLElement);
-    const savedKeys = screen.getByText('settings.apiKeys.savedTitle').parentElement as HTMLElement;
-    const detailBlocks = ['ping prompt', 'pong output', 'thinking trace'].map((text) =>
-      screen.getByText(text)
-    );
-    for (const box of [...statBoxes, savedKeys, ...detailBlocks]) {
+    for (const box of statBoxes) {
       expect(box).toHaveClass('border-ink', 'shadow-sw-nested');
       expect(box).not.toHaveClass('shadow-sw-sm');
     }
@@ -659,10 +203,7 @@ describe('settings page (Swiss sweep)', () => {
       enable_interview_prep: false,
     });
     await renderLoaded();
-    // Includes Test connection and both prompt Save / Reset pairs.
-    expect(
-      screen.getByRole('button', { name: 'settings.llmConfiguration.testConnection' })
-    ).toHaveAttribute('type', 'button');
+
     expect(
       screen.getAllByRole('button', { name: 'settings.contentGeneration.customPromptResetButton' })
     ).toHaveLength(2);
@@ -679,65 +220,6 @@ describe('settings page (Swiss sweep)', () => {
     expect(footer).toHaveClass('bg-canvas', 'border-t');
     expect(footer).not.toHaveClass('bg-panel');
     expect(footer).not.toHaveClass('bg-secondary');
-  });
-
-  it('renders health-check detail blocks in the mono face', async () => {
-    api.testLlmConnection.mockResolvedValue({
-      healthy: true,
-      provider: 'openai',
-      model: 'gpt-5-nano',
-      test_prompt: 'ping prompt',
-      model_output: 'pong output',
-      reasoning_content: 'thinking trace',
-    });
-    await renderLoaded();
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'settings.llmConfiguration.testConnection' })
-      );
-    });
-
-    const label = await screen.findByText('settings.llmConfiguration.connectionSuccessful');
-    // The result Alert is the one live region; the label inside it is not a second.
-    const result = label.closest('[role="status"]') as HTMLElement;
-    expect(result).toHaveClass('border-success');
-    expectStatusSquare(label, 'bg-success');
-    for (const text of ['ping prompt', 'pong output', 'thinking trace']) {
-      const block = within(result).getByText(text);
-      expect(block.tagName).toBe('PRE');
-      expect(block).toHaveClass('font-mono');
-    }
-  });
-});
-
-describe('settings page (accessibility)', () => {
-  it('guards the credential and endpoint fields against autofill and spellcheck', async () => {
-    await renderLoaded();
-
-    const key = document.getElementById('apiKey') as HTMLInputElement;
-    expect(key).toHaveAttribute('type', 'password');
-    expect(key).toHaveAttribute('name', 'llm-api-key');
-    // Browsers ignore autocomplete="off" on a password field; new-password stops the suggest popup.
-    expect(key).toHaveAttribute('autocomplete', 'new-password');
-    expect(key).toHaveAttribute('spellcheck', 'false');
-
-    const model = screen.getByLabelText('settings.llmConfiguration.modelLabel');
-    expect(model).toHaveAttribute('autocomplete', 'off');
-    expect(model).toHaveAttribute('spellcheck', 'false');
-
-    const base = document.getElementById('apiBase') as HTMLInputElement;
-    expect(base).toHaveAttribute('type', 'url');
-    expect(base).toHaveAttribute('inputmode', 'url');
-    expect(base).toHaveAttribute('autocomplete', 'off');
-    expect(base).toHaveAttribute('spellcheck', 'false');
-    expect(base).toHaveAttribute('aria-required', 'false');
-  });
-
-  it('marks the base URL required for providers that need one', async () => {
-    await renderLoaded();
-    const providers = screen.getByRole('radiogroup', { name: 'settings.providerLabel' });
-    fireEvent.click(within(providers).getByRole('radio', { name: 'Azure' }));
-    expect(document.getElementById('apiBase')).toHaveAttribute('aria-required', 'true');
   });
 
   it('announces a rejected feature prompt and ties it to its textarea', async () => {
@@ -784,28 +266,10 @@ describe('settings page (accessibility)', () => {
     ) as HTMLElement;
     expect(alert).toHaveClass('border-2', 'border-destructive', 'bg-destructive-tint');
     expect(alert).not.toHaveClass('border-dashed');
-    expect(alert).toHaveTextContent('settings.systemStatus.expectedAt');
+    expect(alert).toHaveTextContent('settings.systemStatus.unableToConnect');
 
     fireEvent.click(within(alert).getByRole('button', { name: 'common.retry' }));
     expect(api.refreshStatus).toHaveBeenCalled();
-  });
-
-  it('keeps the Save button named while it is saving', async () => {
-    api.updateLlmConfig.mockReturnValue(new Promise(() => {}));
-    await renderLoaded();
-
-    fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
-    expect(await screen.findByRole('button', { name: 'common.saving' })).toBeDisabled();
-  });
-
-  it('names the Test connection button while the check runs', async () => {
-    api.testLlmConnection.mockReturnValue(new Promise(() => {}));
-    await renderLoaded();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'settings.llmConfiguration.testConnection' })
-    );
-    expect(await screen.findByRole('button', { name: 'common.checking' })).toBeDisabled();
   });
 
   it('leads every section heading, Display included, with a 16px icon', async () => {
@@ -828,7 +292,7 @@ describe('settings page (accessibility)', () => {
         <Seen />
       </EffectsProvider>
     );
-    await screen.findByRole('button', { name: 'settings.apiKeys.deleteAria' });
+    await screen.findByText('settings.contentGeneration.title');
 
     const toggle = screen.getByRole('switch', { name: /settings\.display\.backgroundEffects/ });
     expect(toggle).toHaveAttribute('aria-checked', 'true');

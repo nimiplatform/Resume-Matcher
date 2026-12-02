@@ -16,9 +16,10 @@ const updateResume = vi.fn();
 let currentSearch = 'id=res-1';
 let improvedData: { data: { resume_id: string; resume_preview: ResumeData } } | null = null;
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(currentSearch),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams(currentSearch)],
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('@/lib/api/resume', () => ({

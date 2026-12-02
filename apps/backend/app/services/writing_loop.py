@@ -14,7 +14,7 @@ from typing import Any
 
 from app.ai_budget import AIOperationDeadlineExceeded
 from app.ai_limits import PromptSizeError
-from app.llm import complete_json, get_llm_config, get_model_name, get_safe_max_tokens
+from app.llm import complete_json
 from app.prompts.templates import get_language_name
 from app.prompts.writing import (
     WRITING_CRITIQUE_PROMPT,
@@ -89,13 +89,10 @@ async def critique_writing(
             f"{path} | {_sanitize_user_input(text)}" for path, text in units
         ),
     )
-    config = get_llm_config()
     result = await complete_json(
         prompt=prompt,
         system_prompt="You are a strict resume reviewer. Output only valid JSON.",
-        max_tokens=min(
-            4096, get_safe_max_tokens(get_model_name(config), config=config)
-        ),
+        max_tokens=4096,
         schema_type="diff",
         response_validator=_validate_critique,
     )
@@ -135,11 +132,10 @@ async def rewrite_writing(
             for path, text, problems in targets
         ),
     )
-    config = get_llm_config()
     result = await complete_json(
         prompt=prompt,
         system_prompt="You are an expert resume writer. Output only valid JSON.",
-        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+        max_tokens=8192,
         schema_type="diff",
         response_validator=_validate_rewrite,
     )

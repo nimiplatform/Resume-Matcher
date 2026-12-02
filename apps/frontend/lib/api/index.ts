@@ -47,19 +47,11 @@ export {
 
 // Config operations
 export {
-  fetchLlmConfig,
-  updateLlmConfig,
-  testLlmConnection,
   fetchSystemStatus,
-  PROVIDER_INFO,
   fetchPromptConfig,
   updatePromptConfig,
-  type LLMProvider,
-  type LLMConfig,
-  type LLMConfigUpdate,
   type DatabaseStats,
   type SystemStatus,
-  type LLMHealthCheck,
   type PromptOption,
   type PromptConfig,
   type PromptConfigUpdate,

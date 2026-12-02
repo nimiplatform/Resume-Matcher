@@ -11,11 +11,13 @@ import {
 } from '@/lib/effects/use-block-dissolve-navigate';
 
 const push = vi.fn();
-const prefetch = vi.fn();
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/dashboard-route', () => ({ loadDashboard: prefetch }));
 let pathname = '/';
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, prefetch }),
-  usePathname: () => pathname,
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
+  useLocation: () => ({ pathname }),
 }));
 
 vi.mock('@/components/effects/background-effect', () => ({ BackgroundEffect: () => null }));
@@ -161,10 +163,10 @@ describe('click: the effect is on', () => {
   it('prefetches the dashboard on hover and on focus', () => {
     renderCta();
     fireEvent.mouseEnter(link());
-    expect(prefetch).toHaveBeenCalledWith('/dashboard');
+    expect(prefetch).toHaveBeenCalled();
     prefetch.mockClear();
     fireEvent.focus(link());
-    expect(prefetch).toHaveBeenCalledWith('/dashboard');
+    expect(prefetch).toHaveBeenCalled();
   });
 
   it('ignores a second click while a transition is running', async () => {
@@ -414,7 +416,7 @@ describe('idle preload', () => {
 
     act(() => idle.mock.calls[0][0]());
     expect(prefetch).toHaveBeenCalledTimes(1);
-    expect(prefetch).toHaveBeenCalledWith('/dashboard');
+    expect(prefetch).toHaveBeenCalled();
   });
 
   it('has the overlay in hand by the click, so the cover starts on the click itself', async () => {
@@ -443,7 +445,7 @@ describe('idle preload', () => {
     expect(prefetch).not.toHaveBeenCalled();
     advance(200);
     expect(prefetch).toHaveBeenCalledTimes(1);
-    expect(prefetch).toHaveBeenCalledWith('/dashboard');
+    expect(prefetch).toHaveBeenCalled();
     advance(5000);
     expect(prefetch).toHaveBeenCalledTimes(1);
   });
@@ -532,7 +534,8 @@ describe('Hero', () => {
     localStorage.setItem('resume_matcher_effects', 'false');
     renderHero();
     const launch = screen.getByRole('link', { name: 'home.launchApp' });
-    expect(await tap(launch)).toBe(false);
+    expect(launch).toHaveAttribute('href', '/dashboard');
+    await tap(launch);
     expect(overlay()).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { buttonClass } from '@/components/ui/button';
 import { useTranslations } from '@/lib/i18n';
@@ -20,7 +20,7 @@ export function LlmSetupAlert({
     <Alert tone="warning" title={t(titleKey)}>
       <p>{t(messageKey)}</p>
       <Link
-        href="/settings"
+        to="/settings"
         className={buttonClass({ variant: 'outline', size: 'sm', className: 'mt-3' })}
       >
         {t(actionKey)}

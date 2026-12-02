@@ -15,14 +15,9 @@ class MonitorDisabled(RuntimeError):
 
 
 def _key_is_configured() -> bool:
-    """True when a usable key/provider is set (mirrors the eval ``_needs_key``)."""
-    try:
-        from app.llm import get_llm_config
+    from app.nimi_worker_channel import connected
 
-        cfg = get_llm_config()
-    except Exception:
-        return False
-    return bool(cfg.api_key) or cfg.provider in ("ollama", "openai_compatible")
+    return connected()
 
 
 def ensure_enabled(*, require_key: bool = True) -> None:
@@ -38,6 +33,5 @@ def ensure_enabled(*, require_key: bool = True) -> None:
         )
     if require_key and not _key_is_configured():
         raise MonitorDisabled(
-            "no usable LLM key/provider configured (set one in data/config.json or "
-            "the Settings UI, or point at a local provider)."
+            "AI tasks require the supervised Resume Matcher session. Run pnpm dev and select a model in Settings."
         )

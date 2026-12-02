@@ -1,0 +1,61 @@
+{
+  "name": "resume-matcher",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Saurabh Rai and Resume Matcher contributors",
+  "homepage": "https://github.com/nimiplatform/Resume-Matcher",
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24.22.3 <25.0.0"
+  },
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "nimi-app dev --shell electron",
+    "dev:renderer": "uv sync --project apps/backend --locked --extra dev && uv run --project apps/backend --locked --extra dev playwright install chromium --only-shell && vite build --config vite.print.config.ts && vite --host 127.0.0.1 --port 6154 --strictPort",
+    "dev:web": "nimi-app dev --platform web",
+    "dev:web-renderer": "vite --config vite.web.config.ts",
+    "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
+    "postinstall": "install-electron --no",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "init": "nimi-app init --adopt",
+    "sync": "nimi-app sync",
+    "check": "nimi-app check",
+    "test": "nimi-app test",
+    "test:app": "pnpm run typecheck && pnpm --dir apps/frontend test && uv run --directory apps/backend --locked --extra dev pytest",
+    "app:build": "nimi-app build",
+    "pack": "nimi-app pack",
+    "typecheck": "tsc --noEmit",
+    "build": "pnpm run typecheck && vite build && vite build --config vite.print.config.ts",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
+    "build:electron:production": "node scripts/clean-electron-production.mjs && pnpm run build && pnpm run build:electron && pnpm run build:worker && node scripts/package-electron-production.mjs",
+    "build:worker": "uv run --project apps/backend --group package python scripts/package-worker.py"
+  },
+  "dependencies": {
+    "@nimiplatform/kit": "^0.24.0-rc.28",
+    "@nimiplatform/sdk": "^0.24.0-rc.16",
+    "ajv": "^8.20.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "7.18.7"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@nimiplatform/app-tools": "^0.16.0-rc.32",
+    "@nimiplatform/nimi-coding": "0.7.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "electron": "^45.4.1",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "yaml": "^2.9.1"
+  }
+}

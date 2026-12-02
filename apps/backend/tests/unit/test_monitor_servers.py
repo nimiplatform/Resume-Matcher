@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import socket
@@ -15,7 +14,7 @@ from typing import Any
 import httpx
 import pytest
 
-from app.config import save_api_keys_to_config, save_config_file, settings
+from app.config import save_api_keys_to_config, save_config_file
 from e2e_monitor.bundle import Bundle
 from e2e_monitor.flow import seed_master_db
 from e2e_monitor.servers import Servers
@@ -27,6 +26,7 @@ _CREATE_CONNECTION = socket.create_connection
 
 @pytest.fixture
 def loopback_only(monkeypatch: pytest.MonkeyPatch, deny_external_network: Any) -> None:
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost,::1")
     del deny_external_network
 
     def connect(sock: socket.socket, address: Any) -> Any:
@@ -75,8 +75,8 @@ def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
         save_api_keys_to_config(
             {"openai": key, "anthropic": "synthetic-unselected-key"}
         )
-    monkeypatch.setattr(
-        settings, "llm_api_key", key if source == "environment" else "unrelated-env-key"
+    monkeypatch.setenv(
+        "LLM_API_KEY", key if source == "environment" else "unrelated-env-key"
     )
     monkeypatch.setenv("OPENAI_API_KEY", "unrelated-inherited-key")
     bundle = Bundle(tmp_path, f"run-{source}")
@@ -95,30 +95,6 @@ def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
             response.json()["data"]["processed_resume"]["personalInfo"]["name"]
             == sample_resume["personalInfo"]["name"]
         )
-        probe = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                "import json,hashlib; from app.llm import get_llm_config; c=get_llm_config(); print(json.dumps({'provider':c.provider,'model':c.model,'key_hash':hashlib.sha256(c.api_key.encode()).hexdigest()}))",
-            ],
-            cwd=Path(__file__).resolve().parents[2],
-            env={
-                "PATH": os.environ.get("PATH", ""),
-                "DATA_DIR": str(bundle.data_dir),
-                "LLM_API_KEY": "",
-                "LITELLM_LOCAL_MODEL_COST_MAP": "True",
-            },
-            text=True,
-            capture_output=True,
-            check=True,
-            timeout=20,
-        )
-        selected = json.loads(probe.stdout.strip().splitlines()[-1])
-        assert selected == {
-            "provider": provider,
-            "model": "synthetic-monitor-model",
-            "key_hash": hashlib.sha256(key.encode()).hexdigest(),
-        }
         config_text = (bundle.data_dir / "config.json").read_text()
         assert (
             "synthetic-monitor-key" not in config_text and "api_key" not in config_text
@@ -152,6 +128,7 @@ def test_public_sweep_runs_real_http_flow_with_owned_backend(
     )
     save_api_keys_to_config({"openai": "synthetic-monitor-key"})
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
+    monkeypatch.setattr("e2e_monitor.gate._key_is_configured", lambda: True)
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_jds", lambda: [("synthetic", "Python backend engineer")])
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "no-baseline.json")
@@ -253,6 +230,7 @@ def test_public_sweep_persists_stage_failure_and_teardown_on_abort(
 
     save_config_file({"provider": "ollama", "model": "synthetic-local-model"})
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
+    monkeypatch.setattr("e2e_monitor.gate._key_is_configured", lambda: True)
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "absent.json")
     teardown = Mock()
@@ -349,6 +327,7 @@ def test_artifact_write_failure_marks_tailor_stage_failed(
 
     save_config_file({"provider": "ollama", "model": "synthetic-model"})
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
+    monkeypatch.setattr("e2e_monitor.gate._key_is_configured", lambda: True)
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "missing.json")
     monkeypatch.setattr(cli, "_jds", lambda: [("synthetic", "Python engineer")])
@@ -385,6 +364,7 @@ def test_judge_artifact_write_failure_marks_run_failed(
 
     save_config_file({"provider": "ollama", "model": "synthetic-model"})
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
+    monkeypatch.setattr("e2e_monitor.gate._key_is_configured", lambda: True)
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "missing.json")
     monkeypatch.setattr(cli, "_jds", lambda: [("synthetic", "Python engineer")])

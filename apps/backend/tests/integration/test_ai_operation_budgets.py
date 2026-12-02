@@ -279,36 +279,21 @@ async def test_nested_budget_never_resets_and_context_is_restored() -> None:
 async def test_real_completion_wrapper_passes_declining_remaining_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
-
     from app import llm
-    from app.ai_budget import operation_budget
+    from app.ai_budget import operation_budget, remaining_timeout
 
-    timeouts: list[float] = []
+    timeouts = []
 
-    async def completion(**kwargs: Any) -> Any:
-        timeouts.append(kwargs["timeout"])
-        return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content="Useful result"))]
-        )
+    async def completion(operation: str, payload: dict) -> str:
+        timeouts.append(remaining_timeout())
+        return "Useful result"
 
-    config = llm.LLMConfig(
-        provider="ollama",
-        model="llama3",
-        api_key="synthetic",
-        api_base="http://unused.invalid",
-    )
-    monkeypatch.setattr(
-        llm, "get_router", lambda _: (SimpleNamespace(acompletion=completion), config)
-    )
-    async with operation_budget(1800):
-        await llm.complete("First", max_tokens=8192)
-    assert timeouts == [480]
+    monkeypatch.setattr(llm, "request", completion)
     async with operation_budget(0.2):
         await llm.complete("Second", max_tokens=8192)
         await asyncio.sleep(0.01)
         await llm.complete("Third", max_tokens=8192)
-    assert 0 < timeouts[2] < timeouts[1] <= 0.2
+    assert 0 < timeouts[1] < timeouts[0] <= 0.2
 
 
 async def test_expired_completion_preserves_deadline_error(
@@ -316,13 +301,6 @@ async def test_expired_completion_preserves_deadline_error(
 ) -> None:
     from app import ai_budget, llm
     from app.ai_budget import AIOperationDeadlineExceeded
-
-    config = llm.LLMConfig(provider="openai", model="gpt-4o", api_key="synthetic")
-    monkeypatch.setattr(
-        llm,
-        "get_router",
-        lambda _: (AsyncMock(), config),
-    )
 
     token = ai_budget._deadline.set(asyncio.get_running_loop().time() - 1)
     try:

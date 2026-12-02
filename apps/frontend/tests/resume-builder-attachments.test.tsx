@@ -16,9 +16,10 @@ const push = vi.fn();
 
 let currentSearch = 'id=a&tab=cover-letter';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(currentSearch),
-  useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams(currentSearch)],
+  useNavigate: () => push,
 }));
 
 vi.mock('@/lib/api/resume', () => ({

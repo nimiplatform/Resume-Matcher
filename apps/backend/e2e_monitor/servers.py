@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import shutil
@@ -53,7 +52,6 @@ class Servers:
     procs: list[subprocess.Popen[bytes]] = field(default_factory=list)
     log_files: list[Any] = field(default_factory=list)
     frontend_up: bool = False
-    _credentials_prepared: bool = False
 
     @property
     def api_base(self) -> str:
@@ -69,7 +67,7 @@ class Servers:
             if any(proc.poll() is not None for proc in self.procs):
                 return False
             try:
-                if httpx.get(url, timeout=2.0).status_code == 200:
+                if httpx.get(url, timeout=2.0, trust_env=False).status_code == 200:
                     return True
             except httpx.HTTPError:
                 pass
@@ -77,39 +75,15 @@ class Servers:
         return False
 
     def _prepare_environment(self) -> dict[str, str]:
-        from cryptography.fernet import Fernet
-
         from app.config import load_config_file
-        from app.crypto import _write_secret
-        from app.database import Database
-        from app.llm import _PROVIDER_KEY_MAP, get_llm_config
 
-        selected = get_llm_config()
         stored = load_config_file()
         config = {key: stored[key] for key in _RUN_SETTINGS if key in stored}
-        config.update(selected.model_dump(exclude={"api_key"}))
         self.bundle.data_dir.mkdir(parents=True, exist_ok=True)
         (self.bundle.data_dir / "config.json").write_text(
             json.dumps(config), encoding="utf-8"
         )
-        db = Database(db_path=self.bundle.data_dir / "resume_matcher.db")
-        self._credentials_prepared = True
-        try:
-            db.clear_api_keys()
-            if selected.api_key:
-                secret = Fernet.generate_key()
-                _write_secret(self.bundle.data_dir / ".secret_key", secret)
-                key_provider = _PROVIDER_KEY_MAP.get(
-                    selected.provider, selected.provider
-                )
-                db.set_api_key_ciphertext(
-                    key_provider,
-                    Fernet(secret).encrypt(selected.api_key.encode()).decode(),
-                )
-        finally:
-            asyncio.run(db.close())
-        # Do not inherit provider credentials or dotenv overrides. The child
-        # reads explicit non-secret config and this run's selected key store.
+        # Monitoring processes receive business settings only.
         env = {
             key: os.environ[key]
             for key in (
@@ -129,18 +103,12 @@ class Servers:
                 "SYSTEMROOT",
                 "TMPDIR",
                 "LANG",
-                "LITELLM_LOCAL_MODEL_COST_MAP",
             )
             if key in os.environ
         }
         env.update(
             {
                 "DATA_DIR": str(self.bundle.data_dir),
-                "LLM_API_KEY": "",
-                "LLM_PROVIDER": selected.provider,
-                "LLM_MODEL": selected.model,
-                "LLM_API_BASE": selected.api_base or "",
-                "REASONING_EFFORT": selected.reasoning_effort or "",
                 "FRONTEND_BASE_URL": self.frontend_url,
                 "NO_PROXY": ",".join(
                     filter(
@@ -261,13 +229,3 @@ class Servers:
             log.close()
         self.log_files.clear()
         self.frontend_up = False
-        if self._credentials_prepared:
-            from app.database import Database
-
-            db = Database(db_path=self.bundle.data_dir / "resume_matcher.db")
-            try:
-                db.clear_api_keys()
-            finally:
-                asyncio.run(db.close())
-                (self.bundle.data_dir / ".secret_key").unlink(missing_ok=True)
-                self._credentials_prepared = False

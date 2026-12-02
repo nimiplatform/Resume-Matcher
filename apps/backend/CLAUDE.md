@@ -1,5 +1,9 @@
 # CLAUDE.md - Backend (`apps/backend`)
 
+## Nimi branch development
+
+Use the root README's Nimi development entry. Run the product with `pnpm dev` in this repository and run `pnpm exec nimi-app test` for its frontend and backend suites. Select the model through Nimi in Settings. The upstream provider and standalone-server setup notes below describe the upstream baseline.
+
 > FastAPI backend for Resume Matcher. This file goes **deeper on the backend**.
 > For project-wide context see the root [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md) and [`docs/agent/README.md`](../../docs/agent/README.md).
 

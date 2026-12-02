@@ -12,7 +12,10 @@ const api = vi.hoisted(() => ({
   setHasMaster: vi.fn(),
   llmConfigured: true,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: api.push }) }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => api.push,
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({
     t: (key: string, params?: { status?: string }) =>

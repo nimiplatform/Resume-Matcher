@@ -1,9 +1,10 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(''),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams('')],
+  useNavigate: () => vi.fn(),
 }));
 // `t` must be stable across renders: the builder lists it in effect dependencies.
 vi.mock('@/lib/i18n', () => {

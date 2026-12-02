@@ -17,9 +17,10 @@ from pydantic import (
 )
 
 from app.config_cache import get_content_language
-from app.llm import _scrub_secrets, complete_json
+from app.llm import complete_json
 from app.prompts.resume_wizard import RESUME_WIZARD_TURN_PROMPT
 from app.prompts.templates import get_language_name
+from app.redaction import redact_credentials
 from app.schemas.models import (
     Education,
     Experience,
@@ -421,7 +422,7 @@ async def run_ai_turn(
         if skip
         # Strip prompt-injection patterns AND redact credential-like tokens
         # (sk-…/AIza…/Bearer …) before the answer reaches the LLM.
-        else _scrub_secrets(_sanitize_user_input(answer_text))
+        else redact_credentials(_sanitize_user_input(answer_text))
     )
     prompt = RESUME_WIZARD_TURN_PROMPT.format(
         output_language=get_language_name(language),

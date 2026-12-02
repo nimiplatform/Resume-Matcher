@@ -12,7 +12,10 @@ const push = vi.fn();
 const incrementResumes = vi.fn();
 const setHasMasterResume = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
+}));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));
 vi.mock('@/lib/context/status-cache', () => ({
   useStatusCache: () => ({ incrementResumes, setHasMasterResume }),

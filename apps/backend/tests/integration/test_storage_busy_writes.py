@@ -51,9 +51,6 @@ def fast_busy_database(isolated_db: Database) -> Iterator[Database]:
         "resume_title",
         "resume_delete",
         "resume_retry",
-        "key_save",
-        "key_delete",
-        "key_clear",
     ],
 )
 async def test_contended_public_write_returns_503_and_can_be_retried(
@@ -81,13 +78,6 @@ async def test_contended_public_write_returns_503_and_can_be_retried(
         "resume_title": ("PATCH", f"{resume_url}/title", {"title": "Changed"}),
         "resume_delete": ("DELETE", resume_url, None),
         "resume_retry": ("POST", f"{resume_url}/retry-processing", None),
-        "key_save": (
-            "POST",
-            "/api/v1/config/api-keys",
-            {"openai": "synthetic-new-key"},
-        ),
-        "key_delete": ("DELETE", "/api/v1/config/api-keys/openai", None),
-        "key_clear": ("DELETE", "/api/v1/config/api-keys?confirm=CLEAR_ALL_KEYS", None),
     }
     method, url, payload = requests[operation]
     async with AsyncClient(

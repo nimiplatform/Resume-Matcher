@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchResume, updateResumeTemplateSettings } from '@/lib/api/resume';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams('id=a&tab=resume'),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useSearchParams: () => [new URLSearchParams('id=a&tab=resume')],
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('@/lib/api/resume', () => ({

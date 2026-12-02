@@ -7,8 +7,9 @@ const push = vi.fn();
 const decrementResumes = vi.fn();
 const setHasMasterResume = vi.fn();
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => push,
   useParams: () => ({ id: 'resume-123' }),
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));

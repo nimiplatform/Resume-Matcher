@@ -1,0 +1,8 @@
+app_id: io.github.nimiplatform.resume-matcher
+display_name: Resume Matcher
+version: 1.4.0
+npm_package_name: resume-matcher
+cargo_package_name: resume-matcher-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.resume-matcher
+package_author: Saurabh Rai and Resume Matcher contributors
+identity_role: scaffold-generated-authoring-input

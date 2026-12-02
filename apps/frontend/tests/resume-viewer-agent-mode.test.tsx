@@ -5,8 +5,9 @@ import { fetchResume, renameResume } from '@/lib/api/resume';
 import { analyzeResume } from '@/lib/api/enrichment';
 import { AGENT_REFRESH_INTERVAL_MS } from '@/hooks/use-agent-refresh';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
   useParams: () => ({ id: 'resume-a' }),
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));

@@ -4,7 +4,10 @@ import Dashboard from '@/app/(default)/dashboard/page';
 import type { fetchResume, ResumeListItem } from '@/lib/api/resume';
 
 const api = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), retry: vi.fn(), push: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: api.push }) }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => api.push,
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({
     t: (key: string, params?: { status?: string }) =>

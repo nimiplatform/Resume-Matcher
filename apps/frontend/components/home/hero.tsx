@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router-dom';
 import { CommunityLinks } from '@/components/common/community-links';
 import { BackgroundEffect } from '@/components/effects/background-effect';
 import { buttonClass } from '@/components/ui/button';
@@ -40,7 +40,7 @@ export default function Hero() {
             {t('home.docs')}
           </a>
           <Link
-            href="/dashboard"
+            to="/dashboard"
             className={buttonClass({ size: 'lg' })}
             onClick={dashboardLink.onClick}
             onMouseEnter={dashboardLink.prepare}

@@ -12,7 +12,10 @@ const state = vi.hoisted(() => ({
   agentMode: true,
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => state.push,
+}));
 // Shows each key with its parameters, so a test can see what the prompt holds.
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({

@@ -539,8 +539,16 @@ def _same_origin_only(
                 await route.abort()
                 return
             try:
+                token = os.environ.get("RESUME_PROCESS_TOKEN")
+                headers = {"X-Resume-Process": token} if token else {}
                 response = await route.fetch(
-                    max_redirects=0, timeout=_stage_timeout_ms(deadline)
+                    **(
+                        {"headers": {**route.request.headers, **headers}}
+                        if headers
+                        else {}
+                    ),
+                    max_redirects=0,
+                    timeout=_stage_timeout_ms(deadline),
                 )
             except PlaywrightError as error:
                 if not page.is_closed():

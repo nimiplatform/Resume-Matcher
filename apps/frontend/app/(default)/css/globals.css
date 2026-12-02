@@ -1,4 +1,13 @@
+@import '@nimiplatform/kit/ui/styles.css';
+@import '@nimiplatform/kit/ui/themes/light.css';
+@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
 @import 'tailwindcss';
+@source "../../../../../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}";
+@import '@fontsource/space-grotesk/latin.css';
+@import '@fontsource/lato/latin.css';
+@import '@fontsource/raleway/latin.css';
+:root { --font-space-grotesk: 'Space Grotesk'; --font-lato: 'Lato'; --font-raleway: 'Raleway'; }
+
 
 @source "../../../{app,components,hooks,lib,messages}/**/*.{js,ts,jsx,tsx,mdx}";
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router-dom';
 import { SpinnerGap, PencilSimple } from '@phosphor-icons/react';
 import {
   Dialog,
@@ -36,7 +36,7 @@ export function CardDetailModal({
   onUpdated,
 }: CardDetailModalProps) {
   const { t, locale } = useTranslations();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [notes, setNotes] = useState('');
@@ -186,7 +186,7 @@ export function CardDetailModal({
           <Button
             type="button"
             onClick={() => {
-              if (detail?.resume_id) router.push(`/builder?id=${detail.resume_id}`);
+              if (detail?.resume_id) navigate(`/builder?id=${detail.resume_id}`);
             }}
             disabled={!resumeAvailable}
           >

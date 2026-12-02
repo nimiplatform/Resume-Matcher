@@ -231,32 +231,12 @@ async def test_preview_reports_its_current_stage_without_leaking_errors(
 async def test_judge_valid_json_uses_one_real_wrapper_completion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from types import SimpleNamespace
 
     from app import llm
     from e2e_monitor.judge import judge_variation
 
-    completion = AsyncMock(
-        return_value=SimpleNamespace(
-            choices=[
-                SimpleNamespace(
-                    message=SimpleNamespace(
-                        content='{"score": 4, "reasons": "Grounded result"}',
-                        reasoning_content=None,
-                    ),
-                    finish_reason="stop",
-                )
-            ]
-        )
-    )
-    config = llm.LLMConfig(
-        provider="openai", model="gpt-4o-mini", api_key="synthetic-key"
-    )
-    monkeypatch.setattr(
-        llm,
-        "get_router",
-        lambda *_args: (SimpleNamespace(acompletion=completion), config),
-    )
+    completion = AsyncMock(return_value='{"score": 4, "reasons": "Grounded result"}')
+    monkeypatch.setattr(llm, "request", completion)
     result = await judge_variation(
         "Target job", {"summary": "Generated"}, {"summary": "Source evidence"}
     )

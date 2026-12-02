@@ -4,6 +4,17 @@
  * Single source of truth for API configuration and base fetch utilities.
  */
 
+type BusinessFetch = (url: string, options?: RequestInit) => Promise<Response>;
+let businessFetch: BusinessFetch = (url, options) => fetch(url, options);
+
+/** Select the PC business transport before mounting the product. */
+export function setResumeTransport(transport: BusinessFetch) {
+  businessFetch = transport;
+}
+export function fetchWorkspaceResponse(url: string, options?: RequestInit) {
+  return businessFetch(url, options);
+}
+
 const DEFAULT_PUBLIC_API_URL = '/';
 // Server-side origin of the backend; same env var and default as the proxy in
 // next.config.ts, so print pages reach the backend wherever the proxy does.
@@ -142,7 +153,9 @@ export async function apiFetch(
   }, timeout);
 
   try {
-    const request = fetch(url, { ...options, signal: controller.signal }).then(bufferResponse);
+    const request = fetchWorkspaceResponse(url, { ...options, signal: controller.signal }).then(
+      bufferResponse
+    );
     return await Promise.race([request, cancellation]);
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {

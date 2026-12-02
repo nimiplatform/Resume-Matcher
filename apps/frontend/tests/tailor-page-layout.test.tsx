@@ -12,7 +12,10 @@ const api = vi.hoisted(() => ({
 }));
 const router = { push: api.push, back: vi.fn() };
 const t = (key: string) => key;
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => router.push,
+}));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t, locale: 'en' }) }));
 vi.mock('@/lib/api/resume', () => ({
   uploadJobDescriptions: vi.fn(),

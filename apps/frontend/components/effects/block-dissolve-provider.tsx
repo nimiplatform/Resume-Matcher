@@ -1,9 +1,10 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BlockDissolve as BlockDissolveOverlay } from '@/components/effects/block-dissolve';
 import { BlockDissolveContext, DASHBOARD_HREF } from '@/lib/effects/use-block-dissolve-navigate';
+import { loadDashboard } from '@/lib/dashboard-route';
 import { DURATION } from '@/lib/motion';
 
 // The overlay is its own lazy chunk: it is not in any route's first-load JS. It is loaded here, by
@@ -31,18 +32,18 @@ const SAFETY_MS = 1500;
  * phase arrives.
  */
 export function BlockDissolveProvider({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [{ phase, since }, setState] = useState<{ phase: Phase; since: number }>({
     phase: 'idle',
     since: 0,
   });
 
   // The cover timer must not restart when the router object changes identity.
-  const routerRef = useRef(router);
+  const navigateRef = useRef(navigate);
   useEffect(() => {
-    routerRef.current = router;
-  }, [router]);
+    navigateRef.current = navigate;
+  }, [navigate]);
 
   const enter = useCallback(
     (next: Phase) => setState({ phase: next, since: performance.now() }),
@@ -63,16 +64,16 @@ export function BlockDissolveProvider({ children }: { children: React.ReactNode 
   }, [phase, Overlay, warm, enter]);
 
   const prepare = useCallback(() => {
-    router.prefetch(DASHBOARD_HREF);
+    void loadDashboard();
     warm();
-  }, [router, warm]);
+  }, [warm]);
 
   // Home is covered: now navigate. The phase clock for the safety timeout starts here.
   useEffect(() => {
     if (phase !== 'cover') return;
     const id = setTimeout(() => {
       enter('covered');
-      routerRef.current.push(DASHBOARD_HREF);
+      navigateRef.current(DASHBOARD_HREF);
     }, COVER_MS);
     return () => clearTimeout(id);
   }, [phase, enter]);
