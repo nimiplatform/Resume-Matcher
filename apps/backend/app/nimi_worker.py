@@ -20,26 +20,94 @@ from app.nimi_worker_channel import _send, read_replies
 class WorkspaceBackend:
     """Authenticate each private request and cancel a disconnected caller's mutation."""
 
-    def __init__(self, application: ASGIApp, token: str) -> None:
+    def __init__(
+        self,
+        application: ASGIApp,
+        token: str,
+        renderer_origin: str | None = None,
+    ) -> None:
         self.application = application
         self.token = token.encode()
+        self.renderer_origin = (
+            renderer_origin
+            if renderer_origin is not None
+            else os.environ.get("RESUME_RENDERER_ORIGIN", "")
+        )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.application(scope, receive, send)
             return
-        presented = Headers(scope=scope).get("X-Resume-Process", "").encode()
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+        cors_allowed = bool(self.renderer_origin) and origin == self.renderer_origin
+        if scope["method"] == "OPTIONS" and cors_allowed:
+            await Response(
+                status_code=204,
+                headers={
+                    "Access-Control-Allow-Origin": self.renderer_origin,
+                    "Vary": "Origin",
+                    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type",
+                    "Access-Control-Expose-Headers": "Content-Disposition",
+                },
+            )(scope, receive, send)
+            return
+        presented = headers.get("X-Resume-Process", "").encode()
         if not secrets.compare_digest(presented, self.token):
             await Response(status_code=403)(scope, receive, send)
             return
+        active_send = send
+        if cors_allowed:
+            allowed_origin = self.renderer_origin
+
+            async def send_with_cors(message: Message) -> None:
+                if message["type"] == "http.response.start":
+                    raw_headers = list(message.get("headers", []))
+                    filtered = [
+                        (k, v)
+                        for k, v in raw_headers
+                        if k.lower()
+                        not in {
+                            b"access-control-allow-origin",
+                            b"access-control-expose-headers",
+                        }
+                    ]
+                    vary_values = [
+                        v.decode("latin-1")
+                        for k, v in filtered
+                        if k.lower() == b"vary"
+                    ]
+                    has_origin_vary = any(
+                        part.strip().lower() == "origin"
+                        for val in vary_values
+                        for part in val.split(",")
+                    )
+                    filtered.append(
+                        (
+                            b"access-control-allow-origin",
+                            allowed_origin.encode("latin-1"),
+                        )
+                    )
+                    filtered.append(
+                        (b"access-control-expose-headers", b"Content-Disposition")
+                    )
+                    if not has_origin_vary:
+                        filtered.append((b"vary", b"Origin"))
+                    message = {**message, "headers": filtered}
+                await send(message)
+
+            active_send = send_with_cors
         if scope["method"] in {"GET", "HEAD"}:
-            await self.application(scope, receive, send)
+            await self.application(scope, receive, active_send)
             return
 
         # Uvicorn reports disconnect on receive. Keep at most one input chunk
         # ahead of FastAPI while it reads a multipart upload or runs a model task.
         body: asyncio.Queue[Message] = asyncio.Queue(maxsize=1)
-        operation = asyncio.create_task(self.application(scope, body.get, send))
+        operation = asyncio.create_task(
+            self.application(scope, body.get, active_send)
+        )
 
         async def observe() -> None:
             while True:

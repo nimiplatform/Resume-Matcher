@@ -6,21 +6,103 @@ import { createInterface } from "node:readline";
 import { asNimiError } from "@nimiplatform/sdk";
 import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/electron/main";
 
+const GRACEFUL_STOP_TIMEOUT_MS = 2000;
+const FORCE_KILL_WAIT_MS = 1000;
+
+function waitWithTimeout(promise: Promise<void>, timeoutMs: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise.then(() => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+      timer.unref?.();
+    }),
+  ]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
+}
+
+async function forceKillProcessTree(child: ChildProcessWithoutNullStreams): Promise<void> {
+  const pid = child.pid;
+  if (!pid) {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // Child already exited.
+    }
+    return;
+  }
+  if (process.platform === "win32") {
+    await new Promise<void>((resolve) => {
+      const killer = spawn("taskkill", ["/PID", String(pid), "/T", "/F"], {
+        windowsHide: true,
+        stdio: "ignore",
+      });
+      killer.once("error", () => {
+        try {
+          child.kill();
+        } catch {
+          // Child already exited.
+        }
+        resolve();
+      });
+      killer.once("exit", () => resolve());
+    });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // Child already exited.
+    }
+  }
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 250);
+    timer.unref?.();
+  });
+  if (child.exitCode === null && child.signalCode === null) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // Child already exited.
+      }
+    }
+  }
+}
+
 export class ResumeWorker {
+  readonly token = randomBytes(32).toString("hex");
+  readonly controller = new AbortController();
   private child?: ChildProcessWithoutNullStreams;
-  private lifetime = new AbortController();
+  private exitPromise?: Promise<void>;
+  private stopPromise?: Promise<void>;
   private calls = new Map<string, AbortController>();
-  private token = randomBytes(32).toString("hex");
+  private apiOrigin = "";
 
   constructor(private services: NimiElectronAppBusinessServices) {}
 
-  async start(root: string, dataRoot: string, packaged: boolean) {
+  get origin(): string {
+    return this.apiOrigin;
+  }
+
+  async start(
+    root: string,
+    dataRoot: string,
+    packaged: boolean,
+    rendererOrigin: string,
+  ): Promise<{ apiUrl: string; origin: string; token: string }> {
     const doc = await this.services.storage.readJson("resume/workspace.json").catch((error) => {
       if (["NOT_FOUND", "not-found"].includes(asNimiError(error).reasonCode))
         return { value: null };
       throw error;
     });
-    this.lifetime.signal.throwIfAborted();
+    this.controller.signal.throwIfAborted();
     let id = (doc.value as { id?: string } | null)?.id;
     if (doc.value == null) {
       id = randomUUID();
@@ -30,7 +112,7 @@ export class ResumeWorker {
       throw new Error("Invalid resume workspace reference.");
     const data = path.join(dataRoot, "workspaces", id);
     await mkdir(data, { recursive: true, mode: 0o700 });
-    this.lifetime.signal.throwIfAborted();
+    this.controller.signal.throwIfAborted();
     const win = process.platform === "win32";
     const cwd = packaged
       ? path.join(process.resourcesPath, "resume-worker")
@@ -50,6 +132,7 @@ export class ResumeWorker {
       DATA_DIR: data,
       RESUME_WORKSPACE_ID: id,
       RESUME_PROCESS_TOKEN: this.token,
+      RESUME_RENDERER_ORIGIN: rendererOrigin,
       RESUME_PRINT_ROOT: packaged
         ? path.join(process.resourcesPath, "dist-print")
         : path.join(root, "dist-print"),
@@ -61,16 +144,29 @@ export class ResumeWorker {
       cwd,
       env,
       windowsHide: true,
+      detached: !win,
       stdio: "pipe",
     });
     this.child = child;
+    this.exitPromise = new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        resolve();
+        return;
+      }
+      child.once("exit", () => resolve());
+      child.once("error", () => resolve());
+    });
     child.stderr.pipe(process.stderr, { end: false });
     child.stdout.setEncoding("utf8");
     const lines = createInterface({ input: child.stdout });
-    return new Promise<{ apiUrl: string; token: string }>((resolve, reject) => {
+    return new Promise<{ apiUrl: string; origin: string; token: string }>((resolve, reject) => {
+      let settled = false;
       const fail = (error: Error) => {
-        reject(error);
-        this.stop();
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+        void this.stop();
       };
       child.once("error", fail);
       child.once("exit", (code) => fail(new Error(`Resume worker exited (${code}).`)));
@@ -78,7 +174,11 @@ export class ResumeWorker {
         try {
           const message = JSON.parse(line);
           if (Number.isInteger(message.port) && message.port > 0 && message.port <= 65535) {
-            resolve({ apiUrl: `http://127.0.0.1:${message.port}`, token: this.token });
+            this.apiOrigin = `http://127.0.0.1:${message.port}`;
+            if (!settled) {
+              settled = true;
+              resolve({ apiUrl: this.apiOrigin, origin: this.apiOrigin, token: this.token });
+            }
             return;
           }
           if (typeof message.cancel === "string") {
@@ -87,13 +187,13 @@ export class ResumeWorker {
           }
           if (typeof message.id !== "string" || this.calls.has(message.id))
             throw new Error("Invalid worker request");
-          const controller = new AbortController();
-          this.calls.set(message.id, controller);
+          const callController = new AbortController();
+          this.calls.set(message.id, callController);
           const reply = (fields: object) => {
-            if (!this.lifetime.signal.aborted && !child.stdin.destroyed)
+            if (!this.controller.signal.aborted && !child.stdin.destroyed)
               child.stdin.write(JSON.stringify({ id: message.id, ...fields }) + "\n");
           };
-          void this.handle(message.operation, message.payload, controller.signal)
+          void this.handle(message.operation, message.payload, callController.signal)
             .then(
               (result) => reply({ result }),
               (error) =>
@@ -108,11 +208,12 @@ export class ResumeWorker {
   }
 
   private async handle(operation: string, payload: Record<string, unknown>, signal: AbortSignal) {
-    if (operation === "configured") {
-      const config = await this.services.aiConfig.get();
-      return config.effectiveSelections.some(
-        (row) => row.capabilityContract === "text.generate" && row.state === "ready",
+    if (operation === "model-state") {
+      const config = await this.services.aiConfig.get({ slotId: "main" });
+      const selected = config.effectiveSelections.find(
+        (row) => row.capabilityContract === "text.generate",
       );
+      return selected?.state ?? "missing";
     }
     if (
       operation !== "generate" ||
@@ -132,7 +233,7 @@ export class ResumeWorker {
         maxTokens: payload.maxTokens,
         temperature: payload.temperature,
       },
-      { signal },
+      { signal, selection: { slotId: "main" } },
     );
     signal.throwIfAborted();
     if (result.output.type !== "text-generate" || result.output.finishReason !== "stop")
@@ -143,11 +244,35 @@ export class ResumeWorker {
       .join("");
   }
 
-  stop() {
-    this.lifetime.abort();
+  stop(): Promise<void> {
+    if (this.stopPromise) return this.stopPromise;
+    this.stopPromise = this.performStop();
+    return this.stopPromise;
+  }
+
+  private async performStop(): Promise<void> {
+    if (!this.controller.signal.aborted) {
+      this.controller.abort();
+    }
     for (const call of this.calls.values()) call.abort();
-    this.child?.stdin.end();
-    this.child?.kill();
+    this.calls.clear();
+    const child = this.child;
+    const exitPromise = this.exitPromise;
     this.child = undefined;
+    this.exitPromise = undefined;
+    this.apiOrigin = "";
+    if (!child) return;
+    try {
+      if (!child.stdin.destroyed) child.stdin.end();
+    } catch {
+      // Worker stdin may already be closed.
+    }
+    if (child.exitCode === null && child.signalCode === null && exitPromise) {
+      const exitedGracefully = await waitWithTimeout(exitPromise, GRACEFUL_STOP_TIMEOUT_MS);
+      if (!exitedGracefully && child.exitCode === null && child.signalCode === null) {
+        await forceKillProcessTree(child);
+        await waitWithTimeout(exitPromise, FORCE_KILL_WAIT_MS);
+      }
+    }
   }
 }

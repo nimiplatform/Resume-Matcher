@@ -1,8 +1,14 @@
 import path from 'node:path';
+import type { ResumeWorker as ResumeWorkerType } from './resume-worker.js';
+import type { TunnelAuthForwarder } from './tunnel-bridge.js';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell, webContents } from 'electron';
 import { configureNimiElectronAppHostProfile } from '@nimiplatform/kit/shell/electron/host-profile';
+import type {
+  NimiElectronLocalAppTunnelProxy,
+  RegisteredNimiElectronAppBridge,
+} from '@nimiplatform/kit/shell/electron/main';
 
 declare const __NIMI_ELECTRON_PRODUCTION__: boolean;
 
@@ -20,22 +26,24 @@ try {
 
 const {
   createNimiElectronAppChromeHost,
-  createNimiElectronAppChromeWindowOptions,
   isAllowedElectronRendererUrl,
   registerNimiElectronAppAssetProtocolScheme,
   registerNimiElectronAppBridge,
 } = await import('@nimiplatform/kit/shell/electron/main');
 
 const { ResumeWorker } = await import('./resume-worker.js');
-const { startResumeProvider, RESUME_PROVIDER_OPERATIONS } = await import('./resume-provider.js');
+const { RESUME_TUNNEL_ROUTES, createTunnelAuthForwarder } = await import('./tunnel-bridge.js');
 
 const APP_ID = 'io.github.nimiplatform.resume-matcher';
-const NATIVE_BUNDLE_IDENTIFIER = "ai.nimi.apps.io.github.nimiplatform.resume-matcher";
+const NATIVE_BUNDLE_IDENTIFIER = 'ai.nimi.apps.io.github.nimiplatform.resume-matcher';
 const IS_PRODUCTION_BUNDLE = typeof __NIMI_ELECTRON_PRODUCTION__ !== 'undefined'
   && __NIMI_ELECTRON_PRODUCTION__;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(currentDir, '..');
-const appIconPath = path.join(currentDir, process.platform === 'win32' ? 'app-icon.ico' : process.platform === 'darwin' ? 'app-icon-macos.png' : 'app-icon.png');
+const appIconPath = path.join(
+  currentDir,
+  process.platform === 'win32' ? 'app-icon.ico' : process.platform === 'darwin' ? 'app-icon-macos.png' : 'app-icon.png',
+);
 if (IS_PRODUCTION_BUNDLE && !existsSync(appIconPath)) throw new Error('Packaged App icon is missing.');
 const windowIcon = existsSync(appIconPath) ? appIconPath : undefined;
 const preloadPath = path.join(currentDir, 'preload.cjs');
@@ -43,58 +51,223 @@ const productionRendererUrl = pathToFileURL(path.join(appRoot, 'dist', 'index.ht
 const developmentRendererUrl = readDevelopmentRendererUrl();
 const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
+
+const QUIT_CLEANUP_TIMEOUT_MS = 4000;
+let bridge: RegisteredNimiElectronAppBridge | undefined;
+let worker: ResumeWorkerType | undefined;
+let workspace: Promise<{ apiUrl: string; origin: string; token: string }> | undefined;
+let tunnelForwarder: TunnelAuthForwarder | undefined;
+let tunnelProxy: NimiElectronLocalAppTunnelProxy | undefined;
+let sessionGeneration = 0;
 let resettingRenderer = false;
 let quitting = false;
+let quitCleanupStarted = false;
+let quitCleanupDone = false;
 
-app.setName("Resume Matcher");
+async function stopTunnelAndWorkspace(options?: { unregisterBridge?: boolean }): Promise<void> {
+  const closingProxy = tunnelProxy;
+  tunnelProxy = undefined;
+  const closingForwarder = tunnelForwarder;
+  tunnelForwarder = undefined;
+  const activeWorker = worker;
+  worker = undefined;
+  workspace = undefined;
+
+  const tasks: Promise<unknown>[] = [];
+  if (closingProxy) tasks.push(closingProxy.close());
+  if (closingForwarder) tasks.push(closingForwarder.close());
+  if (activeWorker) tasks.push(activeWorker.stop());
+  if (options?.unregisterBridge) {
+    const activeBridge = bridge;
+    bridge = undefined;
+    activeBridge?.unregister();
+  }
+  await Promise.allSettled(tasks);
+}
+
+app.setName('Resume Matcher');
 if (process.platform === 'win32') {
   app.setAppUserModelId(IS_PRODUCTION_BUNDLE ? NATIVE_BUNDLE_IDENTIFIER : `ai.nimi.dev.apps.${APP_ID}`);
 }
 const chromeHost = createNimiElectronAppChromeHost({
-  metadata: { name: "Resume Matcher", version: "1.4.0" },
-  allowedRendererUrls, app,
+  metadata: { name: 'Resume Matcher', version: '1.4.0' },
+  titleBarStyle: 'native',
+  allowedRendererUrls,
+  app,
   appCommands: [{ id: 'app.nimi-account', menu: 'file', labels: { en: 'Nimi account', zh: 'Nimi 账号' } }],
-  menu: { buildFromTemplate: template => Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]), setApplicationMenu: menu => Menu.setApplicationMenu(menu as Electron.Menu | null) },
+  menu: {
+    buildFromTemplate: (template) => Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]),
+    setApplicationMenu: (menu) => Menu.setApplicationMenu(menu as Electron.Menu | null),
+  },
 });
 registerNimiElectronAppAssetProtocolScheme(protocol);
 
 void app.whenReady().then(async () => {
   if (process.platform === 'darwin' && !IS_PRODUCTION_BUNDLE && windowIcon) app.dock?.setIcon(windowIcon);
-  let worker: InstanceType<typeof ResumeWorker> | undefined;
-  let provider: ReturnType<typeof startResumeProvider> | undefined;
-  function stopWorkspace() { provider?.stop(); worker?.stop(); provider = undefined; worker = undefined; }
-  registerNimiElectronAppBridge({
+  if (quitting) return;
+  const registeredBridge = registerNimiElectronAppBridge({
     chromeHost,
     appId: APP_ID,
     allowedRendererUrls,
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
     ipcMain,
-    appCommandHandlers: Object.fromEntries(RESUME_PROVIDER_OPERATIONS.map(operation => [operation.name, async ({ payload }) => {
-      if (!provider) throw new Error('Open the Resume Matcher workspace first.');
-      return provider.dispatch(operation.name, payload, 'local-renderer');
-    }])),
-    onSessionReady: services => {
-      stopWorkspace();
-      const owner = new ResumeWorker(services);
-      worker = owner;
-      let workspace: ReturnType<typeof owner.start> | undefined;
-      provider = startResumeProvider(services.integration, () => workspace ??= owner.start(appRoot, path.join(app.getPath('appData'), 'Resume Matcher'), IS_PRODUCTION_BUNDLE), app.getPath('temp'), error => {
-        process.stderr.write(`[resume-integration] ${error instanceof Error ? error.message : String(error)}\n`);
+    appCommandHandlers: {
+      'resume.workspace': async () => ({ apiUrl: (await ensureWorkspace()).apiUrl }),
+    },
+    onSessionReady: () => {
+      const generation = sessionGeneration;
+      void startTunnelForActiveSession(generation).catch((error: unknown) => {
+        if (quitting || generation !== sessionGeneration) return;
+        process.stderr.write(`[resume-tunnel] ${error instanceof Error ? error.message : String(error)}\n`);
       });
     },
-    onSessionInvalidated: () => { stopWorkspace(); resetAccountScopedRenderer(); },
+    onSessionInvalidated: () => {
+      sessionGeneration += 1;
+      void stopTunnelAndWorkspace();
+      resetAccountScopedRenderer();
+    },
   });
-  app.once('before-quit', stopWorkspace);
+  bridge = registeredBridge;
+
+  async function ensureWorkspace(): Promise<{ apiUrl: string; origin: string; token: string }> {
+    if (worker?.controller.signal.aborted) {
+      worker = undefined;
+      workspace = undefined;
+    }
+    if (!workspace) {
+      const generation = sessionGeneration;
+      workspace = (async () => {
+        if (quitting || generation !== sessionGeneration) {
+          throw new Error('Workspace session invalidated before worker startup');
+        }
+        const current = new ResumeWorker(registeredBridge.services);
+        worker = current;
+        try {
+          const started = await current.start(
+            appRoot,
+            path.join(app.getPath('appData'), 'Resume Matcher'),
+            IS_PRODUCTION_BUNDLE,
+            new URL(rendererUrl).origin,
+          );
+          if (quitting || generation !== sessionGeneration) {
+            await current.stop();
+            throw new Error('Workspace session invalidated during worker startup');
+          }
+          return started;
+        } catch (error) {
+          await current.stop();
+          if (current === worker) {
+            worker = undefined;
+            workspace = undefined;
+          }
+          throw error;
+        }
+      })();
+    }
+    return workspace;
+  }
+
+  async function startTunnelForActiveSession(generation: number): Promise<void> {
+    const ready = await ensureWorkspace();
+    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+      return;
+    }
+    const previousProxy = tunnelProxy;
+    tunnelProxy = undefined;
+    await previousProxy?.close().catch(() => undefined);
+
+    const previousForwarder = tunnelForwarder;
+    tunnelForwarder = undefined;
+    await previousForwarder?.close().catch(() => undefined);
+
+    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+      return;
+    }
+    const forwarder = await createTunnelAuthForwarder({
+      targetOrigin: ready.origin,
+      token: worker.token,
+      routes: RESUME_TUNNEL_ROUTES,
+    });
+    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+      await forwarder.close().catch(() => undefined);
+      return;
+    }
+    tunnelForwarder = forwarder;
+    try {
+      const proxy = await registeredBridge.startLocalAppTunnel({
+        baseUrl: forwarder.baseUrl,
+        routes: RESUME_TUNNEL_ROUTES,
+        locationPolicy: 'strip',
+        onClosed: () => {
+          if (tunnelProxy === proxy) tunnelProxy = undefined;
+          if (tunnelForwarder === forwarder) {
+            tunnelForwarder = undefined;
+            void forwarder.close().catch(() => undefined);
+          }
+        },
+      });
+      if (quitting || generation !== sessionGeneration) {
+        await proxy.close().catch(() => undefined);
+        await forwarder.close().catch(() => undefined);
+        return;
+      }
+      tunnelProxy = proxy;
+    } catch (error) {
+      if (tunnelForwarder === forwarder) tunnelForwarder = undefined;
+      await forwarder.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  session.defaultSession.webRequest.onBeforeSendHeaders((details, done) => {
+    if (
+      worker?.origin
+      && !worker.controller.signal.aborted
+      && details.url.startsWith(`${worker.origin}/api/`)
+      && details.frame
+      && details.frame.parent === null
+      && isAllowedElectronRendererUrl(details.frame.url, allowedRendererUrls)
+      && BrowserWindow.getAllWindows().some((window) => window.webContents.id === details.webContentsId)
+    ) {
+      const parsed = URL.parse(details.url);
+      if (parsed && parsed.origin === worker.origin && parsed.pathname.startsWith('/api/')) {
+        details.requestHeaders['X-Resume-Process'] = worker.token;
+      }
+    }
+    done({ requestHeaders: details.requestHeaders });
+  });
+
   await createMainWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void createMainWindow();
   });
 });
 
+app.on('before-quit', (event) => {
+  if (quitCleanupDone) return;
+  event.preventDefault();
+  quitting = true;
+  sessionGeneration += 1;
+  if (quitCleanupStarted) return;
+  quitCleanupStarted = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  void Promise.race([
+    stopTunnelAndWorkspace({ unregisterBridge: true }),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, QUIT_CLEANUP_TIMEOUT_MS);
+      timer.unref?.();
+    }),
+  ])
+    .finally(() => {
+      if (timer !== undefined) clearTimeout(timer);
+      quitCleanupDone = true;
+      app.quit();
+    });
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && !resettingRenderer && BrowserWindow.getAllWindows().length === 0) app.quit();
 });
-app.on('before-quit', () => { quitting = true; });
 
 // A revoked/account-changed scope must not leave renderer timers or queued
 // promises alive to use the rebound Host. This does not run on normal renewal.
@@ -107,17 +280,18 @@ function resetAccountScopedRenderer(): void {
     void createMainWindow().catch((error: unknown) => {
       process.stderr.write(`[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`);
     });
-  } finally { resettingRenderer = false; }
+  } finally {
+    resettingRenderer = false;
+  }
 }
 
 async function createMainWindow(): Promise<void> {
   const window = new BrowserWindow({
-    ...createNimiElectronAppChromeWindowOptions(),
     width: 1180,
     height: 780,
     minWidth: 360,
     minHeight: 560,
-    title: "Resume Matcher",
+    title: 'Resume Matcher',
     icon: windowIcon,
     autoHideMenuBar: true,
     webPreferences: {
@@ -131,7 +305,7 @@ async function createMainWindow(): Promise<void> {
   window.webContents.setWindowOpenHandler(({ url }) => {
     const target = URL.parse(url);
     if (target && ['https:', 'http:', 'mailto:'].includes(target.protocol) && !target.username && !target.password) {
-      void shell.openExternal(target.href).catch(error => {
+      void shell.openExternal(target.href).catch((error) => {
         process.stderr.write(`[resume-external-link] ${error instanceof Error ? error.message : String(error)}\n`);
       });
     }

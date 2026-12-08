@@ -43,8 +43,9 @@ async def get_status() -> StatusResponse:
     llm_healthy = False
     agent_mode = False
     try:
-        llm_configured = await request_host("configured", {}) is True
-        llm_healthy = llm_configured
+        model_state = await request_host("model-state", {})
+        llm_configured = model_state in ("ready", "blocked", "unavailable")
+        llm_healthy = model_state == "ready"
     except Exception:
         logger.exception("Status: LLM health check failed")
 
