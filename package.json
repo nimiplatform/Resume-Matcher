@@ -16,6 +16,7 @@
     "dev:renderer": "uv sync --project apps/backend --locked --extra dev && uv run --project apps/backend --locked --extra dev playwright install chromium --only-shell && vite build --config vite.print.config.ts && vite --host 127.0.0.1 --port 6154 --strictPort",
     "dev:web": "nimi-app dev --platform web",
     "dev:web-renderer": "vite --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts --mode web",
     "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
     "postinstall": "install-electron --no",
     "dev:shell": "nimi-app dev",
@@ -34,16 +35,16 @@
     "build:worker": "uv run --project apps/backend --group package python scripts/package-worker.py"
   },
   "dependencies": {
-    "@nimiplatform/kit": "^0.24.0-rc.28",
-    "@nimiplatform/sdk": "^0.24.0-rc.16",
-    "ajv": "^8.20.0",
+    "@nimiplatform/app-shell": "^0.24.0-rc.32",
+    "@nimiplatform/kit": "^0.24.0-rc.32",
+    "@nimiplatform/sdk": "^0.24.0-rc.20",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.32",
+    "@nimiplatform/app-tools": "^0.16.0-rc.37",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
