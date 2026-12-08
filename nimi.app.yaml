@@ -1,12 +1,188 @@
+schema_version: 2
 app_id: io.github.nimiplatform.resume-matcher
 public_slug: resume-matcher
-display_name: Resume Matcher
-version: 1.4.0
 profile: standalone
 manifest_role: submitted-input
-app_access: [runtime.consume, integration.provide, integration.consume]
-capability_contract_refs: [text.generate]
-required_standardized_feature_refs: []
+carriers:
+  - native
+  - web
+surface_tone: light
+access_mode: auth-required
+locales:
+  en:
+    display_name: Resume Matcher
+    summary: Import your experience, review edits against a job description, prepare a PDF and keep track of the jobs you applied for.
+  zh:
+    display_name: Resume Matcher 简历匹配
+    summary: 导入个人经历，对照职位描述审核修改，排版导出 PDF，并在看板中跟踪投递进度。
+app_access:
+  - runtime.consume
+  - remote.tunnel
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Resume Model
+    description: Text generation model for parsing resumes, tailoring drafts, writing checks, cover letters and interview prep.
+    required: true
+remote_access:
+  mode: pc-app-tunnel
+  routes:
+    - path: /api/resume/workspace
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes/improve/preview
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/improve/apply-keywords
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/improve/confirm
+      methods: [POST]
+      kind: http
+    - path: /api/resume/config/features
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/resume/config/language
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/resume/config/prompts
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/resume/config/feature-prompts
+      methods: [GET, PUT]
+      kind: http
+    - path: /api/resume/config/reset
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/upload
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/list
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes/improve
+      methods: [POST]
+      kind: http
+    - path: /api/resume/jobs/upload
+      methods: [POST]
+      kind: http
+    - path: /api/resume/jobs/parse-metadata
+      methods: [POST]
+      kind: http
+    - path: /api/resume/jobs/queue
+      methods: [GET, POST, DELETE]
+      kind: http
+    - path: /api/resume/enrichment/enhance
+      methods: [POST]
+      kind: http
+    - path: /api/resume/enrichment/regenerate
+      methods: [POST]
+      kind: http
+    - path: /api/resume/applications/bulk
+      methods: [PATCH]
+      kind: http
+    - path: /api/resume/applications/bulk-delete
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resume-wizard/turn
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resume-wizard/finalize
+      methods: [POST]
+      kind: http
+    - path: /api/resume/ats/parse-check
+      methods: [POST]
+      kind: http
+    - path: /api/resume/writing/check
+      methods: [POST]
+      kind: http
+    - path: /api/resume/writing/improve
+      methods: [POST]
+      kind: http
+    - path: /api/resume/health
+      methods: [GET]
+      kind: http
+    - path: /api/resume/status
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes
+      methods: [GET]
+      kind: http
+    - path: /api/resume/applications
+      methods: [GET, POST]
+      kind: http
+    - path: /api/resume/resumes/improve/progress/:progress_id
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/cover-letter/pdf
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/pdf
+      methods: [GET]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/retry-processing
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/cover-letter
+      methods: [PATCH]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/outreach-message
+      methods: [PATCH]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/title
+      methods: [PATCH]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/template-settings
+      methods: [PATCH]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/default
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/duplicate
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/generate-cover-letter
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/generate-outreach
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/generate-interview-prep
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/ats-score
+      methods: [GET, POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/job-description
+      methods: [GET]
+      kind: http
+    - path: /api/resume/jobs/queue/:item_id
+      methods: [DELETE]
+      kind: http
+    - path: /api/resume/enrichment/analyze/:resume_id
+      methods: [POST]
+      kind: http
+    - path: /api/resume/enrichment/apply/:resume_id
+      methods: [POST]
+      kind: http
+    - path: /api/resume/enrichment/apply-regenerated/:resume_id
+      methods: [POST]
+      kind: http
+    - path: /api/resume/applications/:application_id/follow-up
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id/parse-check
+      methods: [POST]
+      kind: http
+    - path: /api/resume/resumes/:resume_id
+      methods: [PATCH, DELETE]
+      kind: http
+    - path: /api/resume/jobs/:job_id
+      methods: [GET]
+      kind: http
+    - path: /api/resume/applications/:application_id
+      methods: [GET, PATCH, DELETE]
+      kind: http
 local_development:
   electron:
     host_source_directory: src-electron
@@ -29,6 +205,19 @@ storage_policy:
     - path_pattern: "%APPDATA%/Resume Matcher/workspaces/"
       purpose: SQLite resumes, job applications, settings and text extracted from uploads, separated by Nimi workspace.
       expected_size_band: 1 MB–2 GB depending on the number and size of documents
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/resume-matcher-shell-win32-x64
+      runtime_entry: payload/resume-matcher-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/resume-matcher-shell-darwin-arm64
+      runtime_entry: payload/resume-matcher-shell.app/Contents/MacOS/resume-matcher-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -53,7 +242,6 @@ safety_profile:
     sensitive_data_categories: [contacts]
   high_impact_decision_uses: []
 metadata:
-  summary: Tailor your resume to a job description, review the edits, export a PDF and track the application.
   icon: assets/app-icon.png
   release_notes: RELEASE_NOTES.md
   author: Saurabh Rai and Resume Matcher contributors
@@ -68,9 +256,7 @@ metadata:
     brand: { accent_color: '#1D4ED8', surface_tone: light }
     locales:
       en:
-        display_name: Resume Matcher
         tagline: Turn a master resume into a draft for the next application.
-        summary: Import your experience, review edits against a job description, prepare a PDF and keep track of the jobs you applied for.
         highlights:
           - id: master
             title: Review the source resume
@@ -81,9 +267,7 @@ metadata:
             description: Paste the job description and choose the page limit, bullet count and tailoring intensity.
             showcase_id: tailor
       zh:
-        display_name: Resume Matcher 简历匹配
         tagline: 用一份主简历，为下一次投递准备有针对性的草稿。
-        summary: 导入个人经历，对照职位描述审核修改，排版导出 PDF，并在看板中跟踪投递进度。
         introduction_file: NIMI_APP.zh.md
         highlights:
           - id: master
@@ -99,9 +283,9 @@ metadata:
         default: assets/storefront/capsule.webp
         alt: {en: Resume Matcher with a sample resume, zh: Resume Matcher 与示例简历}
       hero_banner:
-        default: assets/storefront/hero.webp
-        focal_point: {x: 0.51, y: 0.5}
-        alt: {en: A sample resume beside the Resume Matcher wordmark, zh: Resume Matcher 字标与虚构简历预览}
+        default: assets/storefront/workspace-hero.webp
+        focal_point: {x: 0.73, y: 0.5}
+        alt: {en: Two illustrated resume sheets on a cobalt-blue background, zh: 蓝色几何背景上的两张简历纸页}
       showcase:
         - id: master
           kind: poster
@@ -119,3 +303,19 @@ metadata:
           caption: {en: A sample analyst role and the controls for tailoring intensity and length., zh: 示例分析师职位以及修改程度和简历长度设置。}
           alt: {en: Tailoring form filled with a fictional job description, zh: 填有虚构职位描述的定制表单}
           default: assets/storefront/tailor.webp
+        - id: web-review
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: {en: Review the proposed edits, zh: 审核岗位定制建议}
+          caption: {en: Compare changes against the source before saving the tailored copy., zh: 保存投递版本前，对照原简历检查建议修改。}
+          alt: {en: Browser review of two experience edits and an optional keyword for a fictional analyst., zh: 浏览器中展示虚构分析师简历的两处经历修改及一个可选关键词。}
+          default: assets/storefront/web-review.webp
+        - id: web-result
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: {en: Reopen the saved resume, zh: 打开已保存的岗位简历}
+          caption: {en: The saved copy includes the reviewed summary and reporting experience., zh: 保存的岗位版本包含已审核的个人简介和报表分析经历。}
+          alt: {en: The fictional applicant Robin Vale’s saved Data Quality Analyst resume in the browser., zh: 浏览器中显示虚构求职者 Robin Vale 为数据质量分析师岗位保存的简历。}
+          default: assets/storefront/web-result.webp
