@@ -1,4 +1,6 @@
 'use client';
+import { ResumeConnection } from '@/lib/nimi/connection';
+import { safeStorage } from '@/lib/utils/resume-draft-storage';
 import { workspaceKey } from '@/lib/nimi/draft-scope';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -70,7 +72,7 @@ export default function TailorPage() {
   const confirmedResponses = useRef(new WeakMap<ImprovedResult, ImprovedResult>());
   const countedResumes = useRef(new Set<string>());
   const confirmationBusy = useRef(false);
-  const [jobDescription, setJobDescription] = useState('');
+  const [jobDescription, setJobDescription] = useState(() => safeStorage.get('tailor-job-draft') ?? '');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
@@ -144,6 +146,7 @@ export default function TailorPage() {
     };
   }, []);
 
+  const reconnecting = React.useContext(ResumeConnection) === 'reconnecting';
   const navigate = useNavigate();
   const { setImprovedData } = useResumePreview();
   const {
@@ -155,7 +158,7 @@ export default function TailorPage() {
   } = useStatusCache();
 
   // Check if LLM is configured
-  const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
+  const isLlmReady = !statusLoading && systemStatus?.llm_healthy;
   // Agent mode: the user's coding agent tailors; the button shows a prompt for it.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
   const [showAgentPrompt, setShowAgentPrompt] = useState(false);
@@ -282,6 +285,7 @@ export default function TailorPage() {
       incrementImprovements();
       incrementResumes();
     }
+    safeStorage.remove('tailor-job-draft');
     setImprovedData(confirmed);
     navigate(newResumeId ? `/resumes/${newResumeId}` : '/builder');
   };
@@ -638,7 +642,7 @@ export default function TailorPage() {
           )}
 
           {/* LLM Not Configured Warning */}
-          {!statusLoading && !isLlmConfigured && !agentMode && (
+          {!statusLoading && !isLlmReady && !agentMode && (
             <LlmSetupAlert
               titleKey="tailor.setupRequiredTitle"
               messageKey="tailor.noApiKeyMessage"
@@ -756,7 +760,10 @@ export default function TailorPage() {
                 placeholder={t('tailor.jobDescriptionPlaceholder')}
                 className="min-h-48 resize-none p-4 pb-8"
                 value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
+                onChange={(e) => {
+                  setJobDescription(e.target.value);
+                  safeStorage.set('tailor-job-draft', e.target.value);
+                }}
                 onKeyDown={handleTextareaKeyDown}
                 disabled={isLoading}
               />
@@ -779,8 +786,9 @@ export default function TailorPage() {
             disabled={
               isLoading ||
               statusLoading ||
+              reconnecting ||
               !jobDescription.trim() ||
-              !(isLlmConfigured || agentMode) ||
+              !(isLlmReady || agentMode) ||
               !masterResumeId
             }
             className="w-full"
@@ -798,7 +806,7 @@ export default function TailorPage() {
               </>
             ) : agentMode ? (
               t('agentPrompt.getPrompt')
-            ) : !isLlmConfigured ? (
+            ) : !isLlmReady ? (
               t('tailor.configureApiKeyFirst')
             ) : (
               t('tailor.generateTailored')
@@ -844,7 +852,7 @@ export default function TailorPage() {
           errorMessage={diffConfirmError ?? undefined}
           selectionSummary={pendingResult?.data?.bullet_selection}
           heavyMode={selectedPromptId === 'heavy'}
-          actionsDisabled={keywordBusy}
+          actionsDisabled={keywordBusy || reconnecting}
           placements={pendingResult?.data?.keyword_placements}
           scoreChange={
             atsPrevious != null && atsResult

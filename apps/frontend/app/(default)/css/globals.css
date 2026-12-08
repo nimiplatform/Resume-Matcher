@@ -1,8 +1,4 @@
-@import '@nimiplatform/kit/ui/styles.css';
-@import '@nimiplatform/kit/ui/themes/light.css';
-@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
 @import 'tailwindcss';
-@source "../../../../../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}";
 @import '@fontsource/space-grotesk/latin.css';
 @import '@fontsource/lato/latin.css';
 @import '@fontsource/raleway/latin.css';
@@ -10,6 +6,7 @@
 
 
 @source "../../../{app,components,hooks,lib,messages}/**/*.{js,ts,jsx,tsx,mdx}";
+@source "../../../../src/**/*.{ts,tsx}";
 
 /* Swiss palette — the single source of colour (spec §4.1). Hex values (oklch in
    comments). tests/swiss-contrast.test.ts asserts WCAG 2.2 AA for every pairing

@@ -1,6 +1,7 @@
 import { mergeConfig } from "vite";
-import base from "./vite.config";
-export default mergeConfig(base, {
+import { baseViteConfig } from "./vite.config";
+
+export default mergeConfig(baseViteConfig, {
   root: "print",
   base: "/",
   build: { outDir: "../dist-print", emptyOutDir: true },

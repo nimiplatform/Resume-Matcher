@@ -58,7 +58,7 @@ const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 export default function QueuePage() {
   const { t, locale } = useTranslations();
   const { status: systemStatus, isLoading: statusLoading, incrementJobs } = useStatusCache();
-  const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
+  const isLlmReady = !statusLoading && systemStatus?.llm_healthy;
   // Agent mode: the user's coding agent tailors; the button shows a prompt for it.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
   const [showAgentPrompt, setShowAgentPrompt] = useState(false);
@@ -335,7 +335,7 @@ export default function QueuePage() {
     }
   };
 
-  const formDisabled = isAddingToQueue || !(isLlmConfigured || agentMode) || !selectedResumeId;
+  const formDisabled = isAddingToQueue || !(isLlmReady || agentMode) || !selectedResumeId;
 
   return (
     <PageFrame>
@@ -356,7 +356,7 @@ export default function QueuePage() {
             </Alert>
           )}
 
-          {!statusLoading && !isLlmConfigured && !agentMode && (
+          {!statusLoading && !isLlmReady && !agentMode && (
             <LlmSetupAlert
               titleKey="tailor.setupRequiredTitle"
               messageKey="tailor.noApiKeyMessage"
@@ -504,7 +504,7 @@ export default function QueuePage() {
               </>
             ) : agentMode ? (
               t('agentPrompt.getPrompt')
-            ) : !isLlmConfigured ? (
+            ) : !isLlmReady ? (
               t('tailor.configureApiKeyFirst')
             ) : (
               t('queue.form.submit')

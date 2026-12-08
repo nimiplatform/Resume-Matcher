@@ -16,6 +16,8 @@ import {
 } from '@/lib/api/config';
 import { getVersionString } from '@/lib/config/version';
 import { useEffectsEnabled, useSetEffectsEnabled } from '@/lib/context/effects-context';
+import { useContext } from 'react';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import { ResumeModels } from '@/lib/nimi/models';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { useStatusCache } from '@/lib/context/status-cache';
@@ -52,6 +54,7 @@ import { RESUME_DRAFT_STORAGE_PREFIX, safeStorage } from '@/lib/utils/resume-dra
 import type { SupportedLanguage } from '@/lib/api/config';
 import type { Locale } from '@/i18n/config';
 export default function SettingsPage() {
+  const desktop = useContext(ResumeConnection) === 'desktop';
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -321,7 +324,7 @@ export default function SettingsPage() {
         </PageHeader>
 
         <div className="px-8 py-8 md:px-12 space-y-8">
-          <SettingsSupportStrip />
+          {desktop && <SettingsSupportStrip />}
 
           {/* System Status Panel */}
           <section className="space-y-4">
@@ -387,7 +390,9 @@ export default function SettingsPage() {
                     <StatusIndicator tone={systemStatus.llm_healthy ? 'ready' : 'error'}>
                       {systemStatus.llm_healthy
                         ? t('settings.statusValues.healthy')
-                        : t('settings.statusValues.offline')}
+                        : systemStatus.llm_configured
+                          ? t('settings.statusValues.offline')
+                          : t('settings.statusValues.notSet')}
                     </StatusIndicator>
                   </div>
 
@@ -766,7 +771,7 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          <SettingsAbout />
+          {desktop && <SettingsAbout />}
         </div>
 
         {/* Footer */}

@@ -126,7 +126,7 @@ export default function DashboardPage() {
   const jobSnippetCacheRef = useRef<Record<string, string>>({});
 
   // Check if LLM is configured (API key is set)
-  const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
+  const isLlmReady = !statusLoading && systemStatus?.llm_healthy;
   // Agent mode: the user's coding agent creates and tailors resumes, so the
   // create tiles show a prompt for it instead of calling the app's AI.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
@@ -135,7 +135,7 @@ export default function DashboardPage() {
   // stored id, else the first ready one), so a failed default must not block the rest.
   const hasReadyMaster =
     processingStatus === 'ready' || otherMasters.some((r) => r.processing_status === 'ready');
-  const isTailorEnabled = Boolean(masterResumeId) && hasReadyMaster && isLlmConfigured;
+  const isTailorEnabled = Boolean(masterResumeId) && hasReadyMaster && isLlmReady;
 
   const formatEditedDate = (value: string) =>
     formatDate(value, locale, { month: 'short', day: '2-digit', year: 'numeric' }) ||
@@ -546,7 +546,7 @@ export default function DashboardPage() {
 
   const atMasterLimit = 1 + otherMasters.length >= MAX_MASTER_RESUMES;
   const showAddTrackTile =
-    Boolean(masterResumeId) && !atMasterLimit && (isLlmConfigured || agentMode);
+    Boolean(masterResumeId) && !atMasterLimit && (isLlmReady || agentMode);
   const openMasterChoice = () =>
     agentMode ? setAgentTask('createMaster') : setIsMasterChoiceDialogOpen(true);
   const totalCards =
@@ -557,7 +557,7 @@ export default function DashboardPage() {
   // A failed load with nothing to show: the alert alone, no tiles (an empty account looks different).
   const emptyWithError =
     listError && !masterResumeId && otherMasters.length === 0 && tailoredResumes.length === 0;
-  const showLlmAlert = Boolean(masterResumeId) && !isLlmConfigured && !agentMode && !statusLoading;
+  const showLlmAlert = Boolean(masterResumeId) && !isLlmReady && !agentMode && !statusLoading;
 
   return (
     <SwissGrid
@@ -594,7 +594,7 @@ export default function DashboardPage() {
           {/* 1. Master Resume Logic */}
           {!masterResumeId ? (
             // LLM Not Configured or Upload State
-            !isLlmConfigured && !agentMode && !statusLoading ? (
+            !isLlmReady && !agentMode && !statusLoading ? (
               <Link to="/settings" className="group/setup block h-full focus-visible:outline-none">
                 <Card
                   variant="interactive"

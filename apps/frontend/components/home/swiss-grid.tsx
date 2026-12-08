@@ -5,6 +5,7 @@ import React from 'react';
 
 import { Link } from 'react-router-dom';
 import { ListNumbers, SquaresFour } from '@phosphor-icons/react';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import { CommunityLinks } from '@/components/common/community-links';
 import { buttonClass } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -21,6 +22,7 @@ export const SwissGrid = ({
   children: React.ReactNode;
 }) => {
   const { t } = useTranslations();
+  const desktop = React.useContext(ResumeConnection) === 'desktop';
 
   return (
     <PageFrame height="screen">
@@ -71,10 +73,11 @@ export const SwissGrid = ({
         </div>
       </div>
 
-      {/* Community strip - a slim second row, same canvas and z-layer as the footer */}
-      <div className="px-4 py-2 bg-canvas border-t border-ink shrink-0 relative z-30">
-        <CommunityLinks variant="strip" />
-      </div>
+      {desktop && (
+        <div className="px-4 py-2 bg-canvas border-t border-ink shrink-0 relative z-30">
+          <CommunityLinks variant="strip" />
+        </div>
+      )}
     </PageFrame>
   );
 };

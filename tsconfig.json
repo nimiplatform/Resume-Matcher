@@ -2,6 +2,7 @@
   "extends": "./apps/frontend/tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
+    "rewriteRelativeImportExtensions": true,
     "paths": { "@/*": ["./apps/frontend/*"] },
     "types": ["node", "vite/client"],
     "incremental": false
