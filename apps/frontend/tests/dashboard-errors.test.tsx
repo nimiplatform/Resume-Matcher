@@ -21,7 +21,7 @@ vi.mock('@/lib/i18n', () => ({
 }));
 vi.mock('@/lib/context/status-cache', () => ({
   useStatusCache: () => ({
-    status: { llm_configured: true },
+    status: { llm_configured: true, llm_healthy: true },
     isLoading: false,
     incrementResumes: vi.fn(),
     decrementResumes: vi.fn(),

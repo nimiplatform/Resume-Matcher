@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import TailorPage from '@/app/(default)/tailor/page';
 import { ATSScoreCard } from '@/components/tailor/ats-score-card';
 import type { ResumeListItem } from '@/lib/api/resume';
@@ -32,7 +33,7 @@ vi.mock('@/components/common/resume_previewer_context', () => ({
 }));
 vi.mock('@/lib/context/status-cache', () => ({
   useStatusCache: () => ({
-    status: { llm_configured: api.llmConfigured },
+    status: { llm_configured: api.llmConfigured, llm_healthy: api.llmConfigured },
     isLoading: false,
     incrementJobs: vi.fn(),
     incrementImprovements: vi.fn(),
@@ -97,6 +98,25 @@ describe('tailor page: narrow centred card', () => {
     expect(steps[2]).not.toHaveAttribute('aria-current');
     expect(within(strip).queryAllByRole('button')).toHaveLength(0);
     expect(within(strip).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('keeps the job draft editable while disconnected and restores it on reopening', async () => {
+    const app = (connection: 'connected' | 'reconnecting') => (
+      <ResumeConnection.Provider value={connection}><TailorPage /></ResumeConnection.Provider>
+    );
+    const view = render(app('connected'));
+    await act(async () => {});
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: JOB } });
+    expect(generateButton()).toBeEnabled();
+    view.rerender(app('reconnecting'));
+    expect(generateButton()).toBeDisabled();
+    const revised = JOB + ' Write up the findings.';
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: revised } });
+    view.unmount();
+    render(app('connected'));
+    await act(async () => {});
+    expect(screen.getByRole('textbox')).toHaveValue(revised);
+    expect(generateButton()).toBeEnabled();
   });
 
   it('offers the tailoring queue from the header as a link, not a nested button', async () => {

@@ -43,7 +43,7 @@ vi.mock('@/components/common/resume_previewer_context', () => ({
 }));
 vi.mock('@/lib/context/status-cache', () => ({
   useStatusCache: () => ({
-    status: { llm_configured: !api.agentMode, agent_mode: api.agentMode },
+    status: { llm_configured: !api.agentMode, llm_healthy: !api.agentMode, agent_mode: api.agentMode },
     isLoading: false,
     incrementJobs: api.jobs,
     incrementImprovements: api.improvements,

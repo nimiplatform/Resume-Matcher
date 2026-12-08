@@ -18,7 +18,7 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: translate, locale: '
 const systemStatus = vi.hoisted(() => ({ loading: false }));
 vi.mock('@/lib/context/status-cache', () => ({
   useStatusCache: () => ({
-    status: systemStatus.loading ? null : { llm_configured: true },
+    status: systemStatus.loading ? null : { llm_configured: true, llm_healthy: true },
     isLoading: systemStatus.loading,
     incrementJobs: vi.fn(),
   }),

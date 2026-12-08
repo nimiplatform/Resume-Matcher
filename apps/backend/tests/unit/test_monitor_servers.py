@@ -18,6 +18,7 @@ from app.config import save_api_keys_to_config, save_config_file
 from e2e_monitor.bundle import Bundle
 from e2e_monitor.flow import seed_master_db
 from e2e_monitor.servers import Servers
+from tests.file_permissions import assert_private_file
 
 _CONNECT = socket.socket.connect
 _CONNECT_EX = socket.socket.connect_ex
@@ -176,6 +177,8 @@ uvicorn.run(app, host='127.0.0.1', port=int(sys.argv[1]))
     real_popen = subprocess.Popen
 
     def start(command: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:
+        if command[:3] != [sys.executable, "-m", "uvicorn"]:
+            return real_popen(command, **kwargs)
         env = dict(kwargs["env"])
         env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
         return real_popen(
@@ -284,8 +287,8 @@ def test_frontend_proxy_targets_the_owned_backend(
     try:
         assert servers.boot()["frontend_up"] is True
         assert commands[0]["start_new_session"] is (os.name != "nt")
-        assert (bundle.logs_dir / "backend.log").stat().st_mode & 0o777 == 0o600
-        assert (bundle.logs_dir / "frontend.log").stat().st_mode & 0o777 == 0o600
+        assert_private_file(bundle.logs_dir / "backend.log")
+        assert_private_file(bundle.logs_dir / "frontend.log")
         assert commands[1]["env"]["BACKEND_ORIGIN"] == "http://127.0.0.1:18000"
         assert commands[0]["env"]["FRONTEND_BASE_URL"] == "http://127.0.0.1:13000"
     finally:

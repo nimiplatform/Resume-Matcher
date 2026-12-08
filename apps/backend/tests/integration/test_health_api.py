@@ -34,7 +34,7 @@ class TestHealthEndpoint:
         version of this test asserted the deleted '/health returns degraded'
         behavior and failed silently because nothing ran the suite.
         """
-        mock_health.return_value = False
+        mock_health.return_value = "missing"
         async with client:
             resp = await client.get("/api/v1/health")
         assert resp.status_code == 200
@@ -48,7 +48,7 @@ class TestStatusEndpoint:
     @patch("app.routers.health.db", new_callable=AsyncMock)
     @patch("app.routers.health.request_host", new_callable=AsyncMock)
     async def test_status_ready(self, mock_health, mock_db, client):
-        mock_health.return_value = True
+        mock_health.return_value = "ready"
         mock_db.get_stats.return_value = {
             "total_resumes": 1,
             "total_jobs": 0,
@@ -65,8 +65,9 @@ class TestStatusEndpoint:
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
     @patch("app.routers.health.request_host", new_callable=AsyncMock)
-    async def test_status_setup_required(self, mock_health, mock_db, client):
-        mock_health.return_value = False
+    @pytest.mark.parametrize(("model_state", "configured"), [("missing", False), ("blocked", True), ("unavailable", True)])
+    async def test_status_setup_required(self, mock_health, mock_db, client, model_state, configured):
+        mock_health.return_value = model_state
         mock_db.get_stats.return_value = {
             "total_resumes": 0,
             "total_jobs": 0,
@@ -78,6 +79,8 @@ class TestStatusEndpoint:
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "setup_required"
+        assert data["llm_configured"] is configured
+        assert data["llm_healthy"] is False
 
     @patch("app.routers.health.db", new_callable=AsyncMock)
     @patch("app.routers.health.request_host", new_callable=AsyncMock)
@@ -108,7 +111,7 @@ class TestStatusEndpoint:
     ):
         """A failing DB stats query degrades its fields, not the endpoint:
         /status still returns 200 and the LLM check still runs."""
-        mock_health.return_value = True
+        mock_health.return_value = "ready"
         mock_db.get_stats.side_effect = RuntimeError("db boom")
         async with client:
             resp = await client.get("/api/v1/status")

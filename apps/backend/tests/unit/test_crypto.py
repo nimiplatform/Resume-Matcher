@@ -4,6 +4,7 @@ import pytest
 
 from app import crypto
 from app.config import settings
+from tests.file_permissions import assert_private_file
 
 
 @pytest.fixture
@@ -22,14 +23,11 @@ class TestCrypto:
         assert ciphertext != "sk-super-secret"  # actually encrypted
         assert crypto.decrypt(ciphertext) == "sk-super-secret"
 
-    def test_secret_file_created_with_600_perms(self, isolated_secret):
+    def test_secret_file_is_private(self, isolated_secret):
         crypto.encrypt("x")
         secret = isolated_secret / ".secret_key"
         assert secret.exists()
-        # Owner read/write only (mode bits 0o600). Skip the check on platforms
-        # that don't support chmod semantics.
-        mode = secret.stat().st_mode & 0o777
-        assert mode == 0o600
+        assert_private_file(secret)
 
     def test_empty_inputs(self, isolated_secret):
         assert crypto.encrypt("") == ""

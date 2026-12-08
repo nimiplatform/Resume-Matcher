@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import stat
 from pathlib import Path
 
 import pytest
@@ -11,6 +10,7 @@ import pytest
 from e2e_monitor.bundle import Bundle
 from e2e_monitor.collect import build_flow_trace, build_summary
 from e2e_monitor.timing import measured_step
+from tests.file_permissions import assert_private_file
 
 _STEPS = [
     {"stage": "boot", "ok": True, "ms": 1200},
@@ -83,4 +83,4 @@ def test_failure_traceback_is_private_while_public_artifacts_stay_generic(
     diagnostic = diagnostic_path.read_text()
     assert "Traceback (most recent call last)" in diagnostic
     assert private_marker in diagnostic
-    assert stat.S_IMODE(diagnostic_path.stat().st_mode) == 0o600
+    assert_private_file(diagnostic_path)
