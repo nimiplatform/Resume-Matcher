@@ -422,7 +422,9 @@ async def test_parse_deadline_marks_only_owned_processing_attempt_failed(
         await asyncio.sleep(10)
         return {}
 
-    monkeypatch.setattr(settings, "request_timeout_seconds", 0.2)
+    # Allow the real database to commit and claim the upload before the ten-second
+    # parser stalls. Expiry during the claim is covered separately below.
+    monkeypatch.setattr(settings, "request_timeout_seconds", 1.0)
     monkeypatch.setattr(resumes, "parse_resume_to_json", parse)
     monkeypatch.setattr(
         resumes, "parse_document", AsyncMock(return_value="Synthetic resume")
