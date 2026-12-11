@@ -268,7 +268,7 @@ metadata:
             showcase_id: tailor
       zh:
         tagline: 用一份主简历，为下一次投递准备有针对性的草稿。
-        introduction_file: NIMI_APP.zh.md
+
         highlights:
           - id: master
             title: 检查主简历

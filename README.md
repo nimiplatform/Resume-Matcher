@@ -2,7 +2,7 @@
 
 This branch adapts [Resume Matcher 1.4.0](https://github.com/srbhr/Resume-Matcher/commit/959e4587dab33d7ff849d822b8182e11e7669dfc) by Saurabh Rai and contributors. Nimi Home supervises Electron, and the current Nimi text model handles parsing and writing. A Python worker on the PC owns SQL storage, document conversion and Chromium PDF rendering.
 
-Use Node 24.22.3, pnpm 10.34.7 and uv with Python 3.14. Enable developer mode in Nimi Home. The Windows development workspace resolves App Tools `0.16.0-rc.36`, SDK `0.24.0-rc.19`, Kit and its Windows x64 native binding `0.24.0-rc.31` from the sibling Nimi checkout. See the overrides in `pnpm-workspace.yaml` for each archive path and `pnpm-lock.yaml` for its integrity hash. Then run the following from the repository root.
+Use Node 24.24.0 or later in the 24.x series, pnpm 10.34.9, and uv with Python 3.14. Enable Developer Mode in Nimi Home. Run the following commands from the repository root to install the published Nimi packages and start the app.
 
 ```sh
 pnpm install --frozen-lockfile
