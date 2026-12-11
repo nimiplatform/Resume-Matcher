@@ -104,10 +104,10 @@
       "failed": "처리 실패",
       "pending": "대기 중"
     },
-    "llmNotConfiguredTitle": "[ LLM 미설정 ]",
-    "llmNotConfiguredMessage": "설정에서 Nimi 텍스트 생성 모델을 선택하면 채용 공고에 맞춰 이력서를 작성할 수 있습니다.",
+    "llmNotConfiguredTitle": "텍스트 모델 필요",
+    "llmNotConfiguredMessage": "이력서를 읽고 채용 공고에 맞게 수정할 텍스트 모델을 선택하세요.",
     "setupRequiredTitle": "[ 설정 필요 ]",
-    "setupRequiredMessage": "설정에서 Nimi 텍스트 생성 모델을 선택하면 채용 공고에 맞춰 이력서를 작성할 수 있습니다.",
+    "setupRequiredMessage": "첫 이력서를 만들려면 텍스트 모델을 선택하세요.",
     "uploadDialog": {
       "success": "이력서가 성공적으로 업로드되었습니다.",
       "successMaster": "이력서가 업로드되어 마스터로 설정되었습니다.",
@@ -813,7 +813,7 @@
     "analyzeJob": "채용 공고 분석",
     "generateTailored": "맞춤화된 이력서 생성",
     "setupRequiredTitle": "[ 설정 필요 ]",
-    "noApiKeyMessage": "설정에서 Nimi 텍스트 생성 모델을 선택하면 채용 공고에 맞춰 이력서를 작성할 수 있습니다.",
+    "noApiKeyMessage": "이력서를 읽고 채용 공고에 맞게 수정할 텍스트 모델을 선택하세요.",
     "configureApiKey": "텍스트 모델 선택",
     "configureApiKeyFirst": "텍스트 모델 선택",
     "charactersCount": "{count}자",

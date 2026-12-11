@@ -104,10 +104,10 @@
       "failed": "处理失败",
       "pending": "等待中"
     },
-    "llmNotConfiguredTitle": "[ 未配置 LLM ]",
-    "llmNotConfiguredMessage": "在设置中选择 Nimi 文本生成模型，即可开始定制简历。",
+    "llmNotConfiguredTitle": "需要文本模型",
+    "llmNotConfiguredMessage": "选择文本模型来解析简历并针对职位调整内容。",
     "setupRequiredTitle": "[ 需要配置 ]",
-    "setupRequiredMessage": "在设置中选择 Nimi 文本生成模型，即可开始定制简历。",
+    "setupRequiredMessage": "选择文本模型后即可开始创建第一份简历。",
     "uploadDialog": {
       "success": "简历上传成功。",
       "successMaster": "简历已上传并设为主简历。",
@@ -813,7 +813,7 @@
     "analyzeJob": "分析职位",
     "generateTailored": "生成定制简历",
     "setupRequiredTitle": "[ 需要配置 ]",
-    "noApiKeyMessage": "在设置中选择 Nimi 文本生成模型，即可开始定制简历。",
+    "noApiKeyMessage": "选择文本模型来解析简历并针对职位调整内容。",
     "configureApiKey": "选择文本模型",
     "configureApiKeyFirst": "选择文本模型",
     "charactersCount": "{count} 字符",

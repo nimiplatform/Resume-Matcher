@@ -104,10 +104,10 @@
       "failed": "Traitement échoué",
       "pending": "En attente"
     },
-    "llmNotConfiguredTitle": "[ LLM NON CONFIGURÉ ]",
-    "llmNotConfiguredMessage": "Choisissez un modèle de génération de texte Nimi dans les paramètres pour adapter votre CV.",
+    "llmNotConfiguredTitle": "Modèle de texte requis",
+    "llmNotConfiguredMessage": "Choisissez un modèle de texte pour analyser votre CV et l’adapter à une offre.",
     "setupRequiredTitle": "[ CONFIGURATION REQUISE ]",
-    "setupRequiredMessage": "Choisissez un modèle de génération de texte Nimi dans les paramètres pour adapter votre CV.",
+    "setupRequiredMessage": "Choisissez un modèle de texte pour créer votre premier CV.",
     "uploadDialog": {
       "success": "CV téléversé avec succès.",
       "successMaster": "CV téléversé et défini comme principal.",
@@ -813,7 +813,7 @@
     "analyzeJob": "Analyser le poste",
     "generateTailored": "Générer le CV personnalisé",
     "setupRequiredTitle": "[ CONFIGURATION REQUISE ]",
-    "noApiKeyMessage": "Choisissez un modèle de génération de texte Nimi dans les paramètres pour adapter votre CV.",
+    "noApiKeyMessage": "Choisissez un modèle de texte pour analyser votre CV et l’adapter à une offre.",
     "configureApiKey": "Choisir un modèle de texte",
     "configureApiKeyFirst": "Choisir un modèle de texte",
     "charactersCount": "{count} caractères",

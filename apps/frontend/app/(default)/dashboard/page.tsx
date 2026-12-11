@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Card, CardTitle, CardDescription } from '@/components/ui/card';
 import { StatusIndicator, type StatusTone } from '@/components/ui/status-indicator';
 import { DefaultBadge } from '@/components/common/default-badge';
+import { getNimiShell } from '@nimiplatform/app-shell';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { Link } from 'react-router-dom';
 import { useTranslations } from '@/lib/i18n';
@@ -125,7 +126,6 @@ export default function DashboardPage() {
   // Lightweight in-memory cache for job snippets to avoid N+1 refetches
   const jobSnippetCacheRef = useRef<Record<string, string>>({});
 
-  // Check if LLM is configured (API key is set)
   const isLlmReady = !statusLoading && systemStatus?.llm_healthy;
   // Agent mode: the user's coding agent creates and tailors resumes, so the
   // create tiles show a prompt for it instead of calling the app's AI.
@@ -582,7 +582,7 @@ export default function DashboardPage() {
               <LlmSetupAlert
                 titleKey="dashboard.llmNotConfiguredTitle"
                 messageKey="dashboard.llmNotConfiguredMessage"
-                actionKey="nav.settings"
+                actionKey="tailor.configureApiKey"
               />
             )}
           </>
@@ -595,7 +595,11 @@ export default function DashboardPage() {
           {!masterResumeId ? (
             // LLM Not Configured or Upload State
             !isLlmReady && !agentMode && !statusLoading ? (
-              <Link to="/settings" className="group/setup block h-full focus-visible:outline-none">
+              <button
+                type="button"
+                className="group/setup block h-full w-full text-left focus-visible:outline-none"
+                onClick={() => getNimiShell()?.openModelDrawer('main')}
+              >
                 <Card
                   variant="interactive"
                   className="aspect-square h-full border-dashed border-warning bg-warning-tint hover:border-transparent hover:translate-x-0 hover:translate-y-0 hover:bg-primary hover:text-white group-focus-visible/setup:z-20 group-focus-visible/setup:border-transparent group-focus-visible/setup:translate-x-0 group-focus-visible/setup:translate-y-0 group-focus-visible/setup:bg-primary group-focus-visible/setup:text-white group-focus-visible/setup:ring-2 group-focus-visible/setup:ring-inset group-focus-visible/setup:ring-white"
@@ -615,13 +619,13 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-2 mt-4 text-warning-text group-hover:text-white group-focus-visible/setup:text-white">
                         <Gear aria-hidden="true" className="size-4" />
                         <span className="font-mono text-xs font-bold uppercase">
-                          {t('nav.goToSettings')}
+                          {t('tailor.configureApiKey')}
                         </span>
                       </div>
                     </div>
                   </div>
                 </Card>
-              </Link>
+              </button>
             ) : (
               <Card
                 variant="interactive"

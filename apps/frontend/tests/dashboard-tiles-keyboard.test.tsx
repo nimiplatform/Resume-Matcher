@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import DashboardPage from '@/app/(default)/dashboard/page';
 import type { fetchResume, ResumeListItem } from '@/lib/api/resume';
+
+const openModelDrawer = vi.hoisted(() => vi.fn());
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => ({ openModelDrawer }) }));
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -421,9 +424,10 @@ describe('dashboard tile highlight and the one blue action', () => {
     api.llmConfigured = false;
     api.list.mockResolvedValue([]);
     render(<DashboardPage />);
-    const link = await screen.findByRole('link', { name: /dashboard\.setupRequiredTitle/ });
-    expect(link).toHaveAttribute('href', '/settings');
-    const card = link.firstElementChild as HTMLElement;
+    const trigger = await screen.findByRole('button', { name: /dashboard\.setupRequiredTitle/ });
+    fireEvent.click(trigger);
+    expect(openModelDrawer).toHaveBeenCalledWith('main');
+    const card = trigger.firstElementChild as HTMLElement;
 
     expect(classes(card)).toEqual(
       expect.arrayContaining([
@@ -442,7 +446,7 @@ describe('dashboard tile highlight and the one blue action', () => {
     for (const text of [
       screen.getByText('dashboard.setupRequiredTitle'),
       screen.getByText('dashboard.setupRequiredMessage'),
-      screen.getByText('nav.goToSettings').parentElement!,
+      screen.getByText('tailor.configureApiKey').parentElement!,
       card.querySelector('svg')!,
     ]) {
       expect(text.getAttribute('class')).toMatch(/group-hover:text-white/);

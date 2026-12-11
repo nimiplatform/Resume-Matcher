@@ -18,7 +18,6 @@ import { getVersionString } from '@/lib/config/version';
 import { useEffectsEnabled, useSetEffectsEnabled } from '@/lib/context/effects-context';
 import { useContext } from 'react';
 import { ResumeConnection } from '@/lib/nimi/connection';
-import { ResumeModels } from '@/lib/nimi/models';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { useStatusCache } from '@/lib/context/status-cache';
 import { Button } from '@/components/ui/button';
@@ -472,7 +471,6 @@ export default function SettingsPage() {
             )}
           </section>
 
-          <ResumeModels />
           {error && <Alert tone="warning">{error}</Alert>}
           {/* Content Generation Section */}
           <section className="space-y-6">

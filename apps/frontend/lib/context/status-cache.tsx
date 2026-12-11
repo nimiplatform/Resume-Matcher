@@ -196,9 +196,11 @@ export function StatusCacheProvider({ children }: { children: React.ReactNode })
       if (!document.hidden) void refreshLlmHealth();
     };
     window.addEventListener('focus', refreshOnReturn);
+    document.addEventListener('nimi:slot-change', refreshOnReturn);
     document.addEventListener('visibilitychange', refreshOnReturn);
     return () => {
       window.removeEventListener('focus', refreshOnReturn);
+      document.removeEventListener('nimi:slot-change', refreshOnReturn);
       document.removeEventListener('visibilitychange', refreshOnReturn);
     };
   }, [refreshLlmHealth]);

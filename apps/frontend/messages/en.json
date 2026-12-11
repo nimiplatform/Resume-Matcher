@@ -104,10 +104,10 @@
       "failed": "Processing failed",
       "pending": "Pending"
     },
-    "llmNotConfiguredTitle": "[ LLM NOT CONFIGURED ]",
-    "llmNotConfiguredMessage": "Choose a Nimi text generation model in Settings to tailor your resume.",
+    "llmNotConfiguredTitle": "Text model required",
+    "llmNotConfiguredMessage": "Choose a text model to read your resume and tailor it to a job.",
     "setupRequiredTitle": "[ SETUP REQUIRED ]",
-    "setupRequiredMessage": "Choose a Nimi text generation model in Settings to tailor your resume.",
+    "setupRequiredMessage": "Choose a text model to create your first resume.",
     "uploadDialog": {
       "success": "Resume uploaded successfully.",
       "successMaster": "Resume uploaded and set as master.",
@@ -813,7 +813,7 @@
     "analyzeJob": "Analyze Job",
     "generateTailored": "Generate Tailored Resume",
     "setupRequiredTitle": "[ SETUP REQUIRED ]",
-    "noApiKeyMessage": "Choose a Nimi text generation model in Settings to tailor your resume.",
+    "noApiKeyMessage": "Choose a text model to read your resume and tailor it to a job.",
     "configureApiKey": "Choose a text model",
     "configureApiKeyFirst": "Choose a text model",
     "charactersCount": "{count} chars",

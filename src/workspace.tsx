@@ -7,9 +7,7 @@ import Layout from "@/app/(default)/layout";
 import { bindResumeScope, resumeFetch } from "@/lib/nimi/transport";
 import { selectDraftWorkspace } from "@/lib/nimi/draft-scope";
 import { setResumeTransport } from "@/lib/api/client";
-import appIcon from "../assets/app-icon.png";
 import { ResumeConnection } from "@/lib/nimi/connection";
-import { ResumeScope } from "@/lib/nimi/models";
 import "@/app/(default)/css/globals.css";
 
 const routes = [
@@ -28,21 +26,6 @@ type MountOptions = Readonly<{
   carrier: "desktop" | "web";
   requestWorkspace?: () => Promise<{ apiUrl: string }>;
 }>;
-
-function TopBar() {
-  return (
-    <header className="sticky top-0 z-40 flex min-h-12 items-center justify-between gap-3 border-b border-ink bg-paper px-4 py-1 text-ink no-print">
-      <span className="flex items-center gap-2 font-mono text-sm font-bold">
-        <img src={appIcon} width={26} height={26} alt="" />
-        <span>Resume Matcher</span>
-      </span>
-      <div className="flex items-center gap-2">
-        <nimi-model-pill slot-id="main" />
-        <nimi-status-pill variant="pill" align="end" />
-      </div>
-    </header>
-  );
-}
 
 function Workspace({
   scope,
@@ -96,83 +79,81 @@ function Workspace({
     <ResumeConnection.Provider
       value={carrier === "desktop" ? "desktop" : scope ? "connected" : "reconnecting"}
     >
-      <ResumeScope.Provider value={scope}>
-        {!scope && opened && (
-          <p role="status" className="bg-paper px-4 py-2 text-ink border-b border-ink">
+      {!scope && opened && (
+        <p role="status" className="bg-paper px-4 py-2 text-ink border-b border-ink">
+          {language === "zh"
+            ? "正在重新连接电脑。可继续编辑草稿，连接恢复后即可提交。"
+            : "Reconnecting to your PC. You can keep editing your draft and submit when connected."}
+        </p>
+      )}
+      {!scope && !opened && (
+        <p role="status" className="p-6 text-ink">
+          {carrier === "desktop"
+            ? language === "zh"
+              ? "正在连接电脑上的简历工作区…"
+              : "Connecting to your resume workspace…"
+            : language === "zh"
+              ? "请先通过 Nimi 账号连接你的主电脑工作区…"
+              : "Sign in and connect to your primary PC workspace…"}
+        </p>
+      )}
+      {!opened && !error && scope && (
+        <p role="status" className="p-6 text-ink">
+          {language === "zh"
+            ? "正在打开电脑上的简历工作区…"
+            : "Opening the resume workspace on your PC…"}
+        </p>
+      )}
+      {error && (
+        <section
+          role="alert"
+          className="mx-auto my-12 max-w-lg space-y-3 border border-ink bg-paper p-6 text-ink"
+        >
+          <h2 className="font-bold">
+            {language === "zh" ? "无法打开简历工作区" : "Your PC workspace is unavailable"}
+          </h2>
+          <p>
             {language === "zh"
-              ? "正在重新连接电脑。可继续编辑草稿，连接恢复后即可提交。"
-              : "Reconnecting to your PC. You can keep editing your draft and submit when connected."}
+              ? "请在主电脑打开 Resume Matcher，并确认已连接到同一 Nimi 账号。"
+              : "Open Resume Matcher on your primary PC and make sure it is connected to your Nimi account."}
           </p>
-        )}
-        {!scope && !opened && (
-          <p role="status" className="p-6 text-ink">
-            {carrier === "desktop"
-              ? language === "zh"
-                ? "正在等待 Nimi 本地运行时连接…"
-                : "Waiting for Nimi local runtime…"
-              : language === "zh"
-                ? "请先通过 Nimi 账号连接你的主电脑工作区…"
-                : "Sign in and connect to your primary PC workspace…"}
-          </p>
-        )}
-        {!opened && !error && scope && (
-          <p role="status" className="p-6 text-ink">
-            {language === "zh"
-              ? "正在打开电脑上的简历工作区…"
-              : "Opening the resume workspace on your PC…"}
-          </p>
-        )}
-        {error && (
-          <section
-            role="alert"
-            className="mx-auto my-12 max-w-lg space-y-3 border border-ink bg-paper p-6 text-ink"
+          <button
+            type="button"
+            className="border border-ink px-3 py-1"
+            disabled={!scope}
+            onClick={() => setAttempt((count) => count + 1)}
           >
-            <h2 className="font-bold">
-              {language === "zh" ? "无法打开简历工作区" : "Your PC workspace is unavailable"}
-            </h2>
-            <p>
-              {language === "zh"
-                ? "请在主电脑打开 Resume Matcher，并确认已连接到同一 Nimi 账号。"
-                : "Open Resume Matcher on your primary PC and make sure it is connected to your Nimi account."}
-            </p>
-            <button
-              type="button"
-              className="border border-ink px-3 py-1"
-              disabled={!scope}
-              onClick={() => setAttempt((count) => count + 1)}
-            >
-              {language === "zh" ? "重试" : "Try again"}
-            </button>
-            <details>
-              <summary>{language === "zh" ? "技术详情" : "Technical details"}</summary>
-              {error}
-            </details>
-          </section>
-        )}
-        {opened && (
-          <HashRouter>
-            <Layout>
-              <Suspense fallback={null}>
-                <Routes>
-                  {routes.map(({ path, Page }) => (
-                    <Route
-                      key={path}
-                      path={path}
-                      element={
-                        carrier === "web" && path === "/" ? (
-                          <Navigate to="/dashboard" replace />
-                        ) : (
-                          <Page />
-                        )
-                      }
-                    />
-                  ))}
-                </Routes>
-              </Suspense>
-            </Layout>
-          </HashRouter>
-        )}
-      </ResumeScope.Provider>
+            {language === "zh" ? "重试" : "Try again"}
+          </button>
+          <details>
+            <summary>{language === "zh" ? "技术详情" : "Technical details"}</summary>
+            {error}
+          </details>
+        </section>
+      )}
+      {opened && (
+        <HashRouter>
+          <Layout>
+            <Suspense fallback={null}>
+              <Routes>
+                {routes.map(({ path, Page }) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      carrier === "web" && path === "/" ? (
+                        <Navigate to="/dashboard" replace />
+                      ) : (
+                        <Page />
+                      )
+                    }
+                  />
+                ))}
+              </Routes>
+            </Suspense>
+          </Layout>
+        </HashRouter>
+      )}
     </ResumeConnection.Provider>
   );
 }
@@ -238,16 +219,13 @@ function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
   }, [carrier]);
 
   return (
-    <>
-      <TopBar />
-      <Workspace
-        key={viewKey ?? "signed-out"}
-        scope={viewKey ? scope : null}
-        carrier={carrier}
-        requestWorkspace={requestWorkspace}
-        language={language}
-      />
-    </>
+    <Workspace
+      key={viewKey ?? "signed-out"}
+      scope={viewKey ? scope : null}
+      carrier={carrier}
+      requestWorkspace={requestWorkspace}
+      language={language}
+    />
   );
 }
 

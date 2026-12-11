@@ -45,6 +45,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Nimi model status on return to the workspace', () => {
+  it('refreshes the dashboard when the user chooses a model in the shell', async () => {
+    await renderProvider();
+    api.fetchSystemStatus.mockResolvedValue({ ...status(false), llm_configured: false });
+    await act(async () => {
+      document.dispatchEvent(new CustomEvent('nimi:slot-change', { detail: { slotId: 'main' } }));
+    });
+    expect(api.fetchSystemStatus).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('configured')).toHaveTextContent('false');
+  });
+
   it('refreshes model readiness from the PC workspace when the page regains focus', async () => {
     await renderProvider();
     api.fetchSystemStatus.mockResolvedValue({ ...status(false), llm_configured: false });

@@ -1,6 +1,6 @@
 'use client';
 
-import { Link } from 'react-router-dom';
+import { getNimiShell } from '@nimiplatform/app-shell';
 import { Alert } from '@/components/ui/alert';
 import { buttonClass } from '@/components/ui/button';
 import { useTranslations } from '@/lib/i18n';
@@ -19,12 +19,13 @@ export function LlmSetupAlert({
   return (
     <Alert tone="warning" title={t(titleKey)}>
       <p>{t(messageKey)}</p>
-      <Link
-        to="/settings"
+      <button
+        type="button"
+        onClick={() => getNimiShell()?.openModelDrawer('main')}
         className={buttonClass({ variant: 'outline', size: 'sm', className: 'mt-3' })}
       >
         {t(actionKey)}
-      </Link>
+      </button>
     </Alert>
   );
 }

@@ -104,10 +104,10 @@
       "failed": "Processamento falhou",
       "pending": "Pendente"
     },
-    "llmNotConfiguredTitle": "[ LLM NÃO CONFIGURADO ]",
-    "llmNotConfiguredMessage": "Escolha um modelo de geração de texto do Nimi nas configurações para adaptar seu currículo.",
+    "llmNotConfiguredTitle": "Modelo de texto necessário",
+    "llmNotConfiguredMessage": "Escolha um modelo de texto para analisar seu currículo e adaptá-lo a uma vaga.",
     "setupRequiredTitle": "[ CONFIGURAÇÃO NECESSÁRIA ]",
-    "setupRequiredMessage": "Escolha um modelo de geração de texto do Nimi nas configurações para adaptar seu currículo.",
+    "setupRequiredMessage": "Escolha um modelo de texto para criar seu primeiro currículo.",
     "uploadDialog": {
       "success": "Currículo enviado com sucesso.",
       "successMaster": "Currículo enviado e definido como principal.",
@@ -813,7 +813,7 @@
     "analyzeJob": "Analisar Vaga",
     "generateTailored": "Gerar Currículo Personalizado",
     "setupRequiredTitle": "[ CONFIGURAÇÃO NECESSÁRIA ]",
-    "noApiKeyMessage": "Escolha um modelo de geração de texto do Nimi nas configurações para adaptar seu currículo.",
+    "noApiKeyMessage": "Escolha um modelo de texto para analisar seu currículo e adaptá-lo a uma vaga.",
     "configureApiKey": "Escolher modelo de texto",
     "configureApiKeyFirst": "Escolher modelo de texto",
     "charactersCount": "{count} caracteres",

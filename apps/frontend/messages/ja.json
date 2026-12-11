@@ -104,10 +104,10 @@
       "failed": "処理に失敗しました",
       "pending": "保留中"
     },
-    "llmNotConfiguredTitle": "[ LLM 未設定 ]",
-    "llmNotConfiguredMessage": "設定で Nimi のテキスト生成モデルを選ぶと、求人に合わせて履歴書を編集できます。",
+    "llmNotConfiguredTitle": "テキストモデルが必要です",
+    "llmNotConfiguredMessage": "履歴書を読み取り、求人に合わせて編集するテキストモデルを選択してください。",
     "setupRequiredTitle": "[ 設定が必要 ]",
-    "setupRequiredMessage": "設定で Nimi のテキスト生成モデルを選ぶと、求人に合わせて履歴書を編集できます。",
+    "setupRequiredMessage": "最初の履歴書を作成するには、テキストモデルを選択してください。",
     "uploadDialog": {
       "success": "履歴書のアップロードに成功しました。",
       "successMaster": "履歴書がアップロードされ、マスターとして設定されました。",
@@ -813,7 +813,7 @@
     "analyzeJob": "求人を分析",
     "generateTailored": "カスタマイズ履歴書を生成",
     "setupRequiredTitle": "[ 設定が必要 ]",
-    "noApiKeyMessage": "設定で Nimi のテキスト生成モデルを選ぶと、求人に合わせて履歴書を編集できます。",
+    "noApiKeyMessage": "履歴書を読み取り、求人に合わせて編集するテキストモデルを選択してください。",
     "configureApiKey": "テキストモデルを選ぶ",
     "configureApiKeyFirst": "テキストモデルを選ぶ",
     "charactersCount": "{count} 文字",
