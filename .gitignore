@@ -161,6 +161,7 @@ config.json
 /docs/portable/
 
 # Nimi local development and build output
+/.vite/
 /.nimi/local/
 /dist/
 /dist-web/
