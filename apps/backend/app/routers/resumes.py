@@ -1110,8 +1110,11 @@ async def upload_resume(
     # original_markdown is preserved permanently for date reference even after
     # builder saves overwrite `content` with JSON.
     require_source_size(markdown_content)
+    # Cancellation can land after the insert commits but before it returns.
+    upload_id = str(uuid4())
     try:
         resume = await db.create_resume_atomic_master(
+            resume_id=upload_id,
             content=markdown_content,
             content_type="md",
             filename=file.filename,
@@ -1119,6 +1122,10 @@ async def upload_resume(
             processing_status="processing",
             original_markdown=markdown_content,
         )
+    except asyncio.CancelledError:
+        # Only an unclaimed insert belongs to this upload. A retry may own it now.
+        await _finish_cancelled_processing(upload_id, None)
+        raise
     except MasterResumeLimitError as e:
         logger.info("Upload rejected: %s", e)
         raise HTTPException(status_code=409, detail=MASTER_LIMIT_DETAIL) from e

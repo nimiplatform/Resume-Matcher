@@ -367,10 +367,15 @@ class Database:
         return self._resume_to_dict(row)
 
     @staticmethod
-    def _new_resume(**values: Any) -> Resume:
+    def _new_resume(*, resume_id: str | None = None, **values: Any) -> Resume:
         """Construct a resume row for standalone or compound transactions."""
         now = _now()
-        return Resume(resume_id=str(uuid4()), created_at=now, updated_at=now, **values)
+        return Resume(
+            resume_id=resume_id or str(uuid4()),
+            created_at=now,
+            updated_at=now,
+            **values,
+        )
 
     async def create_resume_atomic_master(
         self,
@@ -386,6 +391,7 @@ class Database:
         interview_prep: str | None = None,
         template_settings: dict[str, Any] | None = None,
         *,
+        resume_id: str | None = None,
         take_over_stuck_default: bool = True,
         replay_if: Callable[[dict[str, Any]], bool] | None = None,
     ) -> dict[str, Any]:
@@ -434,6 +440,7 @@ class Database:
                 await session.flush()
                 is_default = True
             row = self._new_resume(
+                resume_id=resume_id,
                 content=content,
                 content_type=content_type,
                 filename=filename,

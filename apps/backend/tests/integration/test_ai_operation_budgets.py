@@ -468,6 +468,52 @@ async def test_parse_deadline_marks_only_owned_processing_attempt_failed(
         assert row.processing_token == newer_token
 
 
+@pytest.mark.parametrize("newer_attempt", [False, True])
+async def test_cancel_after_master_insert_preserves_newer_processing(
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_db: Any,
+    newer_attempt: bool,
+) -> None:
+    create = isolated_db.create_resume_atomic_master
+    committed, release = asyncio.Event(), asyncio.Event()
+
+    async def pause_after_commit(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        record = await create(*args, **kwargs)
+        committed.set()
+        await release.wait()
+        return record
+
+    monkeypatch.setattr(isolated_db, "create_resume_atomic_master", pause_after_commit)
+    monkeypatch.setattr(
+        resumes, "parse_document", AsyncMock(return_value="Synthetic resume")
+    )
+    parse = AsyncMock(side_effect=AssertionError("Cancelled upload must not parse"))
+    monkeypatch.setattr(resumes, "parse_resume_to_json", parse)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        upload = asyncio.create_task(
+            client.post(
+                "/api/v1/resumes/upload",
+                files={"file": ("test.pdf", b"%PDF-1.4 synthetic", "application/pdf")},
+            )
+        )
+        try:
+            await asyncio.wait_for(committed.wait(), 5)
+            if newer_attempt:
+                (row,) = await isolated_db.list_resumes()
+                assert await isolated_db.claim_resume_processing(row["resume_id"])
+            upload.cancel()
+        finally:
+            release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await upload
+
+    parse.assert_not_awaited()
+    (row,) = await isolated_db.list_resumes()
+    assert row["processing_status"] == ("processing" if newer_attempt else "failed")
+
+
 async def test_deadline_during_claim_retires_committed_owner_before_returning(
     monkeypatch: pytest.MonkeyPatch,
     isolated_db: Any,

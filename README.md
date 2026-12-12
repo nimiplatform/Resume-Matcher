@@ -6,10 +6,11 @@ Use Node 24.24.0 or later in the 24.x series, pnpm 10.34.9, and uv with Python 3
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm run setup:worker
 pnpm dev
 ```
 
-The first launch prepares the document worker and its print assets. If Home reports an existing registration, use `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`. Choose a text model from the Nimi button at the edge of the window. Upload a PDF or DOCX from the dashboard, review the master resume, and use **Create Resume** for a particular job. **Confirm & Save** stores a separate copy.
+Run `pnpm run setup:worker` again after changing backend dependencies. It prepares the Python environment and Chromium in your development shell. Home builds the print assets and starts the renderer without installing software. If Home reports an existing registration, use `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`. Choose a text model from the Nimi button at the edge of the window. Upload a PDF or DOCX from the dashboard, review the master resume, and use **Create Resume** for a particular job. **Confirm & Save** stores a separate copy.
 
 Run `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for project checks. The desktop business service operates within the current Nimi session. Web uses the same product pages and fixed workspace operations on the connected PC. Its release build uses `NIMI_WEB_VERSION` and `NIMI_WEB_ARCHIVE` with `pnpm run build:web:release`.
 

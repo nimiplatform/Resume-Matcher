@@ -13,7 +13,8 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "nimi-app dev --shell electron",
-    "dev:renderer": "uv sync --project apps/backend --locked --extra dev && uv run --project apps/backend --locked --extra dev playwright install chromium --only-shell && vite build --config vite.print.config.ts && vite --host 127.0.0.1 --port 6154 --strictPort",
+    "setup:worker": "uv sync --project apps/backend --locked --extra dev && uv run --project apps/backend --locked --extra dev playwright install chromium --only-shell",
+    "dev:renderer": "vite build --config vite.print.config.ts && vite --host 127.0.0.1 --port 6154 --strictPort",
     "dev:web": "nimi-app dev --platform web",
     "dev:web-renderer": "vite --config vite.web.config.ts",
     "build:web": "vite build --config vite.web.config.ts --mode web",
