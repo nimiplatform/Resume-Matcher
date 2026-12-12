@@ -9,11 +9,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The first launch prepares the document worker and its print assets. If Home reports an existing registration, use `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`. Choose a text model in Settings. Upload a PDF or DOCX from the dashboard, review the master resume, and use **Create Resume** for a particular job. **Confirm & Save** stores a separate copy.
+The first launch prepares the document worker and its print assets. If Home reports an existing registration, use `pnpm dev -- --list-registrations` and then `pnpm dev -- --resume <selector>`. Choose a text model from the Nimi button at the edge of the window. Upload a PDF or DOCX from the dashboard, review the master resume, and use **Create Resume** for a particular job. **Confirm & Save** stores a separate copy.
 
 Run `pnpm exec nimi-app check` and `pnpm exec nimi-app test` for project checks. The desktop business service operates within the current Nimi session. Web uses the same product pages and fixed workspace operations on the connected PC. Its release build uses `NIMI_WEB_VERSION` and `NIMI_WEB_ARCHIVE` with `pnpm run build:web:release`.
-
-The earlier macOS arm64 development checkout used App Tools `0.16.0-rc.32`, SDK `0.24.0-rc.16`, Kit and its Darwin arm64 binding `0.24.0-rc.28`, and nimi-coding `0.7.1`. The lockfile records the package integrities. Desktop verification used fictional records to exercise DOCX ingestion, the resume wizard, job-specific changes, cover letters, outreach, interview preparation, the tracker, a queued job, PDF export and reimport, and reopening the same registration. The local text model can omit dates or infer skills and language proficiency. Check those fields against the source before sending a resume.
 
 The sections below describe the upstream project. Use the Nimi commands above for this branch.
 
