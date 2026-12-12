@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import { fetchSystemStatus, type SystemStatus } from '@/lib/api/config';
 
 // Cache duration constants
@@ -11,6 +12,7 @@ interface CachedStatus {
   lastFetched: number | null;
   lastLlmCheck: number | null;
   isLoading: boolean;
+  isCheckingModel: boolean;
   error: string | null;
 }
 
@@ -18,6 +20,7 @@ interface StatusCacheContextValue {
   // Cached data
   status: SystemStatus | null;
   isLoading: boolean;
+  isCheckingModel: boolean;
   error: string | null;
   lastFetched: Date | null;
 
@@ -41,63 +44,68 @@ export function StatusCacheProvider({ children }: { children: React.ReactNode })
     lastFetched: null,
     lastLlmCheck: null,
     isLoading: true,
+    isCheckingModel: true,
     error: null,
   });
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const mountedRef = useRef(true);
+  const connection = useContext(ResumeConnection);
+  const latestRequest = useRef<Promise<SystemStatus> | null>(null);
 
-  // Fetch full status from backend
-  const refreshStatus = useCallback(async () => {
-    setCache((prev) => ({ ...prev, isLoading: true, error: null }));
-
-    try {
-      const status = await fetchSystemStatus();
-      if (!mountedRef.current) return;
-
-      const now = Date.now();
-      setCache({
-        status,
-        lastFetched: now,
-        lastLlmCheck: now, // Full status includes LLM health
-        isLoading: false,
+  const refresh = useCallback(
+    async (full: boolean) => {
+      if (connection === 'reconnecting') return;
+      const request = fetchSystemStatus();
+      latestRequest.current = request;
+      setCache((prev) => ({
+        ...prev,
+        isLoading: full || prev.isLoading,
+        isCheckingModel: true,
         error: null,
-      });
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setCache((prev) => ({
-        ...prev,
-        isLoading: false,
-        error: (err as Error).message || 'Failed to fetch status',
       }));
-    }
-  }, []);
+      try {
+        const status = await request;
+        if (request !== latestRequest.current) return;
 
-  // Refresh just LLM health (called periodically)
-  const refreshLlmHealth = useCallback(async () => {
-    try {
-      const status = await fetchSystemStatus();
-      if (!mountedRef.current) return;
+        const now = Date.now();
+        setCache((prev) => {
+          // A model-only refresh must not undo optimistic changes to the resume list.
+          const replace = full || prev.isLoading;
+          return {
+            status:
+              replace || !prev.status
+                ? status
+                : {
+                    ...prev.status,
+                    llm_configured: status.llm_configured,
+                    llm_healthy: status.llm_healthy,
+                    status:
+                      status.llm_healthy && prev.status.has_master_resume
+                        ? 'ready'
+                        : 'setup_required',
+                  },
+            lastFetched: replace || !prev.status ? now : prev.lastFetched,
+            lastLlmCheck: now,
+            isLoading: false,
+            isCheckingModel: false,
+            error: null,
+          };
+        });
+      } catch (err) {
+        if (request !== latestRequest.current) return;
+        setCache((prev) => ({
+          ...prev,
+          isLoading: false,
+          isCheckingModel: false,
+          error: (err as Error).message || 'Failed to fetch status',
+        }));
+      }
+    },
+    [connection]
+  );
 
-      const now = Date.now();
-      setCache((prev) => ({
-        ...prev,
-        status: prev.status
-          ? {
-              ...prev.status,
-              llm_configured: status.llm_configured,
-              llm_healthy: status.llm_healthy,
-              status:
-                status.llm_healthy && prev.status.has_master_resume ? 'ready' : 'setup_required',
-            }
-          : status,
-        lastLlmCheck: now,
-      }));
-    } catch (err) {
-      // Silent fail for background refresh - keep existing data
-      console.error('Background LLM health check failed:', err);
-    }
-  }, []);
+  const refreshStatus = useCallback(() => refresh(true), [refresh]);
+  const refreshLlmHealth = useCallback(() => refresh(false), [refresh]);
 
   // Counter update methods (optimistic updates)
   const incrementResumes = useCallback(() => {
@@ -183,11 +191,10 @@ export function StatusCacheProvider({ children }: { children: React.ReactNode })
 
   // Initial fetch on mount
   useEffect(() => {
-    mountedRef.current = true;
     void refreshStatus();
 
     return () => {
-      mountedRef.current = false;
+      latestRequest.current = null;
     };
   }, [refreshStatus]);
 
@@ -221,6 +228,7 @@ export function StatusCacheProvider({ children }: { children: React.ReactNode })
   const value: StatusCacheContextValue = {
     status: cache.status,
     isLoading: cache.isLoading,
+    isCheckingModel: connection === 'reconnecting' || cache.isCheckingModel,
     error: cache.error,
     lastFetched: cache.lastFetched ? new Date(cache.lastFetched) : null,
     refreshStatus,

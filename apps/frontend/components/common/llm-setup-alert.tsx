@@ -21,7 +21,7 @@ export function LlmSetupAlert({
       <p>{t(messageKey)}</p>
       <button
         type="button"
-        onClick={() => getNimiShell()?.openModelDrawer('main')}
+        onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}
         className={buttonClass({ variant: 'outline', size: 'sm', className: 'mt-3' })}
       >
         {t(actionKey)}

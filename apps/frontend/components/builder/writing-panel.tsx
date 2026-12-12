@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { getNimiShell } from '@nimiplatform/app-shell';
 import { PencilSimpleLine, SpinnerGap } from '@phosphor-icons/react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -32,9 +33,10 @@ interface WritingPanelProps {
 /** Writing score for the resume being edited, and the Improve writing action. */
 export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: WritingPanelProps) {
   const { t } = useTranslations();
-  // Without an AI provider Improve writing is unavailable (unknown status: allow and report errors).
   const statusCache = useOptionalStatusCache();
-  const canImprove = statusCache?.status ? Boolean(statusCache.status.llm_configured) : true;
+  const checkingModel = statusCache?.isLoading || statusCache?.isCheckingModel;
+  const canImprove =
+    !checkingModel && !statusCache?.error && statusCache?.status?.llm_healthy === true;
   const [report, setReport] = useState<WritingReport | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
   const [improving, setImproving] = useState(false);
@@ -138,7 +140,35 @@ export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: 
           {improving ? t('builder.writing.improving') : t('builder.writing.improve')}
         </Button>
         {!agentMode && !canImprove && (
-          <p className="mt-2 text-sm text-ink-soft">{t('builder.writing.needsProvider')}</p>
+          <div role="status" className="mt-2 text-sm text-ink-soft">
+            {checkingModel ? (
+              t('builder.writing.checkingModel')
+            ) : statusCache?.error ? (
+              <>
+                {t('builder.writing.modelCheckFailed')}{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => void statusCache.refreshLlmHealth()}
+                >
+                  {t('common.retry')}
+                </button>
+              </>
+            ) : (
+              <>
+                {statusCache?.status?.llm_configured
+                  ? t('builder.writing.modelUnavailable')
+                  : t('builder.writing.modelRequired')}{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}
+                >
+                  {t('tailor.configureApiKey')}
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
 

@@ -38,14 +38,14 @@ function Workspace({
   requestWorkspace?: () => Promise<{ apiUrl: string }>;
   language: "en" | "zh";
 }) {
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState<{ id: string; connection: string } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!scope || scope.signal.aborted) {
       bindResumeScope(null, null);
-      if (carrier === "desktop") setOpened(false);
+      if (carrier === "desktop") setOpened(null);
       return;
     }
     let active = true;
@@ -60,7 +60,7 @@ function Workspace({
         const workspace = (await response.json()) as { id: string };
         if (active && !scope.signal.aborted) {
           selectDraftWorkspace(workspace.id);
-          setOpened(true);
+          setOpened({ id: workspace.id, connection: scope.viewKey });
           setError("");
         }
       } catch (reason) {
@@ -77,7 +77,7 @@ function Workspace({
 
   return (
     <ResumeConnection.Provider
-      value={carrier === "desktop" ? "desktop" : scope ? "connected" : "reconnecting"}
+      value={carrier === "desktop" ? "desktop" : scope && opened?.connection === scope.viewKey ? "connected" : "reconnecting"}
     >
       {!scope && opened && (
         <p role="status" className="bg-paper px-4 py-2 text-ink border-b border-ink">
@@ -132,7 +132,7 @@ function Workspace({
         </section>
       )}
       {opened && (
-        <HashRouter>
+        <HashRouter key={opened.id}>
           <Layout>
             <Suspense fallback={null}>
               <Routes>

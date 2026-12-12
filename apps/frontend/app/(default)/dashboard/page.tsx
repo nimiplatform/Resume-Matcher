@@ -545,8 +545,7 @@ export default function DashboardPage() {
   };
 
   const atMasterLimit = 1 + otherMasters.length >= MAX_MASTER_RESUMES;
-  const showAddTrackTile =
-    Boolean(masterResumeId) && !atMasterLimit && (isLlmReady || agentMode);
+  const showAddTrackTile = Boolean(masterResumeId) && !atMasterLimit && (isLlmReady || agentMode);
   const openMasterChoice = () =>
     agentMode ? setAgentTask('createMaster') : setIsMasterChoiceDialogOpen(true);
   const totalCards =
@@ -598,7 +597,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 className="group/setup block h-full w-full text-left focus-visible:outline-none"
-                onClick={() => getNimiShell()?.openModelDrawer('main')}
+                onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}
               >
                 <Card
                   variant="interactive"

@@ -5,11 +5,11 @@ import { DefaultBadge } from '@/components/common/default-badge';
 
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (k: string) => k }) }));
 
-const openModelDrawer = vi.hoisted(() => vi.fn());
-vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => ({ openModelDrawer }) }));
+const openCenter = vi.hoisted(() => vi.fn());
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => ({ openCenter }) }));
 
 describe('LlmSetupAlert', () => {
-  it('opens the text model drawer without leaving the current draft', () => {
+  it('opens the text model in Nimi Center without leaving the current draft', () => {
     render(
       <LlmSetupAlert
         titleKey="dashboard.llmNotConfiguredTitle"
@@ -22,7 +22,7 @@ describe('LlmSetupAlert', () => {
     expect(screen.getByText('dashboard.llmNotConfiguredTitle')).toBeInTheDocument();
     expect(screen.getByText('dashboard.llmNotConfiguredMessage')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'tailor.configureApiKey' }));
-    expect(openModelDrawer).toHaveBeenCalledWith('main');
+    expect(openCenter).toHaveBeenCalledWith({ section: 'models', slotId: 'main' });
   });
 });
 

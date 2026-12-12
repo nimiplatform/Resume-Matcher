@@ -11,10 +11,11 @@ const t = (key: string, params?: Record<string, string | number>) =>
 
 describe('getPreviewErrorMessage', () => {
   it.each([
-    ['invalid api key supplied', 'tailor.errors.apiKeyError'],
-    ['Unauthorized', 'tailor.errors.apiKeyError'],
-    ['authentication failed', 'tailor.errors.apiKeyError'],
-    ['Request failed with status 401', 'tailor.errors.apiKeyError'],
+    ['invalid api key supplied', 'tailor.errors.modelAccess'],
+    ['RESUME_SESSION_ENDED', 'tailor.errors.previewAccess'],
+    ['Unauthorized', 'tailor.errors.previewAccess'],
+    ['authentication failed', 'tailor.errors.previewAccess'],
+    ['Request failed with status 401', 'tailor.errors.previewAccess'],
   ])('maps auth failures (%s)', (message, expected) => {
     expect(getPreviewErrorMessage(new Error(message), t)).toBe(expected);
   });

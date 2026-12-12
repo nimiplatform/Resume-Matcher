@@ -3,8 +3,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import DashboardPage from '@/app/(default)/dashboard/page';
 import type { fetchResume, ResumeListItem } from '@/lib/api/resume';
 
-const openModelDrawer = vi.hoisted(() => vi.fn());
-vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => ({ openModelDrawer }) }));
+const openCenter = vi.hoisted(() => vi.fn());
+vi.mock('@nimiplatform/app-shell', () => ({ getNimiShell: () => ({ openCenter }) }));
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -426,7 +426,7 @@ describe('dashboard tile highlight and the one blue action', () => {
     render(<DashboardPage />);
     const trigger = await screen.findByRole('button', { name: /dashboard\.setupRequiredTitle/ });
     fireEvent.click(trigger);
-    expect(openModelDrawer).toHaveBeenCalledWith('main');
+    expect(openCenter).toHaveBeenCalledWith({ section: 'models', slotId: 'main' });
     const card = trigger.firstElementChild as HTMLElement;
 
     expect(classes(card)).toEqual(

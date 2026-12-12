@@ -22,13 +22,15 @@ export function getPreviewErrorMessage(
   const errorMessage = err instanceof Error ? err.message : String(err ?? '');
   const normalized = errorMessage.toLowerCase();
 
+  if (normalized.includes('api key')) return t('tailor.errors.modelAccess');
+
   if (
-    normalized.includes('api key') ||
     normalized.includes('unauthorized') ||
     normalized.includes('authentication') ||
-    normalized.includes('401')
+    normalized.includes('resume_session_ended') ||
+    /\b401\b/.test(normalized)
   ) {
-    return t('tailor.errors.apiKeyError');
+    return t('tailor.errors.previewAccess');
   }
 
   if (
