@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import '@fontsource/space-grotesk/latin.css';
 @import '@fontsource/lato/latin.css';
 @import '@fontsource/raleway/latin.css';
@@ -6,7 +6,7 @@
 
 
 @source "../../../{app,components,hooks,lib,messages}/**/*.{js,ts,jsx,tsx,mdx}";
-@source "../../../../src/**/*.{ts,tsx}";
+@source "../../../../../{src,print}/**/*.{ts,tsx}";
 
 /* Swiss palette — the single source of colour (spec §4.1). Hex values (oklch in
    comments). tests/swiss-contrast.test.ts asserts WCAG 2.2 AA for every pairing

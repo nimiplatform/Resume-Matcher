@@ -34,6 +34,7 @@ export const baseViteConfig: UserConfig = {
 
 export default defineConfig(
   mergeConfig(baseViteConfig, {
+    optimizeDeps: { entries: ["src/main.tsx"] },
     plugins: [
       nimiAppVitePlugin({ root: appRoot }),
     ],

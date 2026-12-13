@@ -5,6 +5,8 @@ import { baseViteConfig } from "./vite.config.ts";
 
 export default defineConfig(({ mode }) =>
   mergeConfig(baseViteConfig, {
+    cacheDir: "node_modules/.vite-resume-web",
+    optimizeDeps: { entries: ["src/main.web.tsx"] },
     plugins: [
       nimiAppVitePlugin({
         root: import.meta.dirname,
