@@ -26,26 +26,26 @@
     "sync": "nimi-app sync",
     "check": "nimi-app check",
     "test": "nimi-app test",
-    "test:app": "pnpm run typecheck && pnpm --dir apps/frontend test && uv run --directory apps/backend --locked --extra dev pytest",
+    "test:app": "pnpm run typecheck && pnpm --dir apps/frontend test && node scripts/run-uv.mjs run --directory apps/backend --locked --extra dev pytest",
     "app:build": "nimi-app build",
     "pack": "nimi-app pack",
     "typecheck": "tsc --noEmit",
     "build": "pnpm run typecheck && vite build && vite build --config vite.print.config.ts",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "node scripts/clean-electron-production.mjs && pnpm run build && pnpm run build:electron && pnpm run build:worker && node scripts/package-electron-production.mjs",
-    "build:worker": "uv run --project apps/backend --group package python scripts/package-worker.py"
+    "build:worker": "node scripts/run-uv.mjs run --project apps/backend --locked --group package python scripts/package-worker.py"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.25.0-rc.1",
-    "@nimiplatform/kit": "^0.25.0-rc.2",
-    "@nimiplatform/sdk": "^0.25.0-rc.1",
+    "@nimiplatform/app-shell": "^0.26.0",
+    "@nimiplatform/kit": "^0.26.0",
+    "@nimiplatform/sdk": "^0.26.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.43",
+    "@nimiplatform/app-tools": "^0.17.0",
     "@nimiplatform/nimi-coding": "0.7.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
