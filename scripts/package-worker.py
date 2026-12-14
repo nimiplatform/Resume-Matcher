@@ -7,6 +7,13 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 local = root / ".nimi/local"
+# Keep the Python runtime inside the helper executable on macOS. Electron
+# signs the helper, not a partial Python.framework in its Resources tree.
+mac = sys.platform == "darwin"
+worker_dist = local / "worker"
+if mac:
+    worker_dist = worker_dist / "resume-worker"
+
 subprocess.run(
     [sys.executable, "-m", "playwright", "install", "chromium", "--only-shell"],
     env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(local / "resume-browser")},
@@ -18,6 +25,7 @@ subprocess.run(
         "-m",
         "PyInstaller",
         "--noconfirm",
+        "--onefile" if mac else "--onedir",
         "--name",
         "resume-worker",
         "--paths",
@@ -25,7 +33,7 @@ subprocess.run(
         "--workpath",
         str(local / "worker-build"),
         "--distpath",
-        str(local / "worker"),
+        str(worker_dist),
         "--specpath",
         str(local),
         "--collect-all",

@@ -1,4 +1,4 @@
-# Resume Matcher 1.4.0 for Nimi
+# Resume Matcher 1.4.1 for Nimi
 
 - Open Nimi Center from the dashboard and writing assistant.
 - Refresh model availability when switching workspaces without allowing late responses to overwrite newer results.
