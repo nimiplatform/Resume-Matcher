@@ -6,6 +6,7 @@
 
 type BusinessFetch = (url: string, options?: RequestInit) => Promise<Response>;
 let businessFetch: BusinessFetch = (url, options) => fetch(url, options);
+let ambientRequestSignal: AbortSignal | undefined;
 
 /** Select the PC business transport before mounting the product. */
 export function setResumeTransport(transport: BusinessFetch) {
@@ -13,6 +14,24 @@ export function setResumeTransport(transport: BusinessFetch) {
 }
 export function fetchWorkspaceResponse(url: string, options?: RequestInit) {
   return businessFetch(url, options);
+}
+
+/**
+ * Synchronously binds an AbortSignal to an API helper call so `apiFetch` cancels
+ * the underlying request on disconnect without altering helper argument signatures.
+ */
+export function runWithRequestSignal<T>(signal: AbortSignal, fn: () => T): T {
+  const previous = ambientRequestSignal;
+  ambientRequestSignal = signal;
+  try {
+    return fn();
+  } finally {
+    ambientRequestSignal = previous;
+  }
+}
+
+export function getAmbientRequestSignal(): AbortSignal | undefined {
+  return ambientRequestSignal;
 }
 
 const DEFAULT_PUBLIC_API_URL = '/';
@@ -118,7 +137,10 @@ export async function apiFetch(
   // REQUEST_TIMEOUT_SECONDS (see next.config.ts proxyTimeout — all three layers
   // must agree or the shortest aborts first).
   const timeout = timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const callerSignal = options?.signal;
+  const callerSignal =
+    options?.signal && ambientRequestSignal
+      ? AbortSignal.any([options.signal, ambientRequestSignal])
+      : (options?.signal ?? ambientRequestSignal);
   const controller = new AbortController();
   let timedOut = false;
   let rejectCancellation: (reason: unknown) => void = () => undefined;
@@ -175,13 +197,19 @@ export async function apiFetch(
 /**
  * POST request with JSON body.
  */
-export async function apiPost<T>(endpoint: string, body: T, timeoutMs?: number): Promise<Response> {
+export async function apiPost<T>(
+  endpoint: string,
+  body: T,
+  timeoutMs?: number,
+  signal?: AbortSignal
+): Promise<Response> {
   return apiFetch(
     endpoint,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     },
     timeoutMs
   );

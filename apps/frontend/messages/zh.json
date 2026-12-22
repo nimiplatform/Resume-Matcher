@@ -309,7 +309,8 @@
         "applying": "正在应用...",
         "loading": "正在生成改进内容...",
         "retryRefresh": "重试刷新",
-        "refreshing": "正在刷新..."
+        "refreshing": "正在刷新...",
+        "removeItem": "拒绝此段"
       },
       "errors": {
         "generationFailed": "生成内容失败，请重试。",
@@ -716,7 +717,8 @@
       "applyNote": "应用的修改会进入编辑器，并像其他编辑一样保存。",
       "discard": "放弃",
       "applyChanges": "应用修改",
-      "checkError": "无法为文字评分。"
+      "checkError": "无法为文字评分。",
+      "rejectSuggestion": "拒绝"
     }
   },
   "enrichment": {
@@ -846,7 +848,10 @@
       "awardChanges": "奖项变更",
       "rejectButton": "拒绝并重新生成",
       "confirmButton": "确认并保存",
-      "heavyTag": "深度改写"
+      "heavyTag": "深度改写",
+      "keepSection": "接受此段",
+      "rejectSection": "拒绝此段",
+      "sectionRejected": "保留原文"
     },
     "atsScore": {
       "title": "ATS 评分明细",

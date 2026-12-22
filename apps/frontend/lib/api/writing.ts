@@ -61,12 +61,14 @@ export async function checkWriting(resumeData: ResumeData): Promise<WritingRepor
 /** Critiques the resume and rewrites weak lines without adding facts. Saves nothing. */
 export async function improveWriting(
   resumeData: ResumeData,
-  progressId?: string
+  progressId?: string,
+  signal?: AbortSignal
 ): Promise<WritingImproveResult> {
   const res = await apiPost(
     '/writing/improve',
     { resume_data: resumeData, ...(progressId ? { progress_id: progressId } : {}) },
-    DEFAULT_TIMEOUT_MS
+    DEFAULT_TIMEOUT_MS,
+    signal
   );
   if (!res.ok) throw await readError(res, `Improve writing failed (status ${res.status}).`);
   return res.json() as Promise<WritingImproveResult>;

@@ -1,11 +1,23 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { waitForNimiShell, type NimiAppScope } from "@nimiplatform/app-shell";
+import {
+  getNimiShell,
+  requireNimiRuntime,
+  waitForNimiShell,
+  type NimiAppScope,
+  type NimiShellEvents,
+} from "@nimiplatform/app-shell";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { loadDashboard } from "@/lib/dashboard-route";
 import Layout from "@/app/(default)/layout";
 import { bindResumeScope, resumeFetch } from "@/lib/nimi/transport";
-import { selectDraftWorkspace } from "@/lib/nimi/draft-scope";
+import { clearDraftWorkspace, selectDraftWorkspace } from "@/lib/nimi/draft-scope";
+import {
+  createInitialSessionState,
+  ResumeSessionLifecycle,
+  type ResumeSessionState,
+} from "@/lib/nimi/session-lifecycle";
+import { GuestSamplePreview } from "@/components/nimi/guest-sample-preview";
 import { setResumeTransport } from "@/lib/api/client";
 import { ResumeConnection } from "@/lib/nimi/connection";
 import "@/app/(default)/css/globals.css";
@@ -27,6 +39,21 @@ type MountOptions = Readonly<{
   requestWorkspace?: () => Promise<{ apiUrl: string }>;
 }>;
 
+function sameSessionState(a: ResumeSessionState, b: ResumeSessionState): boolean {
+  return (
+    a.phase === b.phase &&
+    a.scope === b.scope &&
+    a.viewKey === b.viewKey &&
+    a.identityStatus === b.identityStatus &&
+    a.userDisplayName === b.userDisplayName &&
+    a.runtimeStatus === b.runtimeStatus &&
+    a.runtimeReason === b.runtimeReason &&
+    a.revocationReasonCode === b.revocationReasonCode &&
+    a.retained === b.retained &&
+    a.issue?.reasonCode === b.issue?.reasonCode
+  );
+}
+
 function Workspace({
   scope,
   carrier,
@@ -38,7 +65,7 @@ function Workspace({
   requestWorkspace?: () => Promise<{ apiUrl: string }>;
   language: "en" | "zh";
 }) {
-  const [opened, setOpened] = useState<{ id: string; connection: string } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; scope: NimiAppScope } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -60,7 +87,7 @@ function Workspace({
         const workspace = (await response.json()) as { id: string };
         if (active && !scope.signal.aborted) {
           selectDraftWorkspace(workspace.id);
-          setOpened({ id: workspace.id, connection: scope.viewKey });
+          setOpened({ id: workspace.id, scope });
           setError("");
         }
       } catch (reason) {
@@ -77,31 +104,30 @@ function Workspace({
 
   return (
     <ResumeConnection.Provider
-      value={carrier === "desktop" ? "desktop" : scope && opened?.connection === scope.viewKey ? "connected" : "reconnecting"}
+      value={
+        carrier === "desktop"
+          ? "desktop"
+          : scope && opened?.scope === scope
+            ? "connected"
+            : "reconnecting"
+      }
     >
       {!scope && opened && (
         <p role="status" className="bg-paper px-4 py-2 text-ink border-b border-ink">
           {language === "zh"
-            ? "正在重新连接电脑。可继续编辑草稿，连接恢复后即可提交。"
-            : "Reconnecting to your PC. You can keep editing your draft and submit when connected."}
+            ? "正在重新连接电脑。可继续编辑草稿，重新连接后可手动提交。"
+            : "Reconnecting to your PC. You can keep editing your draft and submit manually once reconnected."}
         </p>
       )}
-      {!scope && !opened && (
+      {!opened && !error && (
         <p role="status" className="p-6 text-ink">
           {carrier === "desktop"
             ? language === "zh"
               ? "正在连接电脑上的简历工作区…"
               : "Connecting to your resume workspace…"
             : language === "zh"
-              ? "请先通过 Nimi 账号连接你的主电脑工作区…"
-              : "Sign in and connect to your primary PC workspace…"}
-        </p>
-      )}
-      {!opened && !error && scope && (
-        <p role="status" className="p-6 text-ink">
-          {language === "zh"
-            ? "正在打开电脑上的简历工作区…"
-            : "Opening the resume workspace on your PC…"}
+              ? "正在打开电脑上的简历工作区…"
+              : "Opening the resume workspace on your PC…"}
         </p>
       )}
       {error && (
@@ -158,56 +184,56 @@ function Workspace({
   );
 }
 
-function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
-  const [scope, setScope] = useState<NimiAppScope | null>(null);
-  const [viewKey, setViewKey] = useState<string | null>(null);
+export function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
+  const [sessionState, setSessionState] = useState<ResumeSessionState>(() =>
+    createInitialSessionState(carrier)
+  );
+  const [connectingAction, setConnectingAction] = useState(false);
   const language: "en" | "zh" = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
 
   useEffect(() => {
     const controller = new AbortController();
+    const lifecycle = new ResumeSessionLifecycle(carrier);
     let cleanup: (() => void) | null = null;
+
+    const commit = (next: ResumeSessionState) => {
+      if (next.shouldPurgePrivateCaches) {
+        bindResumeScope(null, null);
+        clearDraftWorkspace({ purgeStorage: true });
+      } else if (!next.scope && !next.retained) {
+        bindResumeScope(null, null);
+        clearDraftWorkspace({ purgeStorage: false });
+      }
+      setSessionState((prev) => (sameSessionState(prev, next) ? prev : next));
+    };
 
     void waitForNimiShell({ signal: controller.signal })
       .then((shell) => {
         if (controller.signal.aborted) return;
-        const clear = () => {
-          setScope(null);
-          setViewKey(null);
+
+        const onReady = (ev: NimiShellEvents["nimi:ready"]) => {
+          commit(lifecycle.applySnapshot(ev.detail?.snapshot ?? shell.snapshot));
         };
-        const sync = () => {
-          const snap = shell.snapshot;
-          if (snap.pendingRevocation || snap.identity.status !== "signed-in") {
-            clear();
-            return;
-          }
-          if (carrier === "web") {
-            if (!snap.webView) {
-              clear();
-              return;
-            }
-            const nextScope =
-              snap.runtime.status === "connected" ? snap.runtime.scope : snap.webView.scope;
-            setScope(nextScope ?? null);
-            setViewKey(snap.webView.viewKey);
-            return;
-          }
-          if (snap.runtime.status !== "connected") {
-            clear();
-            return;
-          }
-          setScope(snap.runtime.scope);
-          setViewKey(snap.runtime.scope.viewKey);
+        const onScopeChange = (ev: NimiShellEvents["nimi:scope-change"]) => {
+          commit(lifecycle.applySnapshot(shell.snapshot, ev.detail));
         };
-        sync();
-        shell.addEventListener("nimi:ready", sync);
-        shell.addEventListener("nimi:scope-change", sync);
-        shell.addEventListener("nimi:state-change", sync);
-        shell.addEventListener("nimi:revoked", clear);
+        const onStateChange = (ev: NimiShellEvents["nimi:state-change"]) => {
+          commit(lifecycle.applySnapshot(ev.detail?.snapshot ?? shell.snapshot));
+        };
+        const onRevoked = (ev: NimiShellEvents["nimi:revoked"]) => {
+          commit(lifecycle.handleRevoked(shell.snapshot, ev.detail?.reasonCode));
+        };
+
+        commit(lifecycle.applySnapshot(shell.snapshot));
+        shell.addEventListener("nimi:ready", onReady);
+        shell.addEventListener("nimi:scope-change", onScopeChange);
+        shell.addEventListener("nimi:state-change", onStateChange);
+        shell.addEventListener("nimi:revoked", onRevoked);
         cleanup = () => {
-          shell.removeEventListener("nimi:ready", sync);
-          shell.removeEventListener("nimi:scope-change", sync);
-          shell.removeEventListener("nimi:state-change", sync);
-          shell.removeEventListener("nimi:revoked", clear);
+          shell.removeEventListener("nimi:ready", onReady);
+          shell.removeEventListener("nimi:scope-change", onScopeChange);
+          shell.removeEventListener("nimi:state-change", onStateChange);
+          shell.removeEventListener("nimi:revoked", onRevoked);
         };
       })
       .catch(() => undefined);
@@ -218,10 +244,87 @@ function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
     };
   }, [carrier]);
 
+  const handleConnectPc = async () => {
+    if (connectingAction) return;
+    setConnectingAction(true);
+    try {
+      const result = await requireNimiRuntime({
+        feature:
+          language === "zh"
+            ? "Resume Matcher 个人简历工作区"
+            : "Resume Matcher personal workspace",
+        action: "ai",
+      });
+      if (!result.ok && !result.prompted) {
+        getNimiShell()?.openCenter({ section: "account" });
+      }
+    } finally {
+      setConnectingAction(false);
+    }
+  };
+
+  if (sessionState.phase === "revoked") {
+    return (
+      <section
+        role="alert"
+        className="mx-auto my-12 max-w-lg space-y-3 border-2 border-ink bg-paper p-6 text-ink"
+      >
+        <h2 className="font-bold">
+          {language === "zh" ? "工作区访问已暂停或撤销" : "Workspace access paused or revoked"}
+        </h2>
+        <p className="text-sm text-ink-soft">
+          {language === "zh"
+            ? "当前 Nimi 会话访问已撤销，个人简历缓存已清除。请通过 Nimi Center 重新授权连接。"
+            : "This Nimi session is paused or revoked and local private caches have been cleared. Re-authorize through Nimi Center to reconnect."}
+        </p>
+      </section>
+    );
+  }
+
+  if (carrier === "web") {
+    if (sessionState.phase === "checking") {
+      return (
+        <p role="status" className="p-6 text-ink">
+          {language === "zh" ? "正在准备 Resume Matcher…" : "Preparing Resume Matcher…"}
+        </p>
+      );
+    }
+    if (sessionState.phase === "guest" || sessionState.phase === "pc-offline") {
+      return (
+        <GuestSamplePreview
+          language={language}
+          mode={sessionState.phase}
+          userDisplayName={sessionState.userDisplayName}
+          onConnectPc={() => void handleConnectPc()}
+          isConnectingAction={connectingAction}
+        />
+      );
+    }
+    if (sessionState.phase === "connecting") {
+      return (
+        <p role="status" className="p-6 text-ink">
+          {language === "zh"
+            ? "正在连接到你的主电脑工作区…"
+            : "Connecting to your primary PC workspace…"}
+        </p>
+      );
+    }
+  }
+
+  if (carrier === "desktop" && (sessionState.phase === "pc-offline" || sessionState.phase === "connecting")) {
+    return (
+      <p role="status" className="p-6 text-ink">
+        {language === "zh"
+          ? "正在连接电脑上的简历工作区…"
+          : "Connecting to your resume workspace…"}
+      </p>
+    );
+  }
+
   return (
     <Workspace
-      key={viewKey ?? "signed-out"}
-      scope={viewKey ? scope : null}
+      key={sessionState.viewKey ?? "signed-out"}
+      scope={sessionState.viewKey ? sessionState.scope : null}
       carrier={carrier}
       requestWorkspace={requestWorkspace}
       language={language}

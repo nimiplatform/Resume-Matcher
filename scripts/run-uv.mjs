@@ -13,8 +13,8 @@ const options = { cwd: root, stdio: 'inherit', windowsHide: true };
 
 // The hosted desktop runner can start without uv. Keep its tools outside the worker.
 if (!existsSync(executable)) {
-  execFileSync(windows ? 'python' : 'python3', ['-m', 'venv', tools], options);
-  execFileSync(python, ['-m', 'pip', 'install', 'uv==0.12.22'], options);
+  execFileSync(windows ? 'python' : 'python3', ['-I', '-B', '-X', 'utf8', '-m', 'venv', tools], options);
+  execFileSync(python, ['-I', '-B', '-X', 'utf8', '-m', 'pip', 'install', 'uv==0.12.22'], options);
 }
 const result = spawnSync(executable, process.argv.slice(2), options);
 if (result.error) throw result.error;

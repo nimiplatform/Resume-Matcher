@@ -52,6 +52,7 @@ interface RegenerateWizardProps {
   onGenerate: () => void;
   onAccept: () => void;
   onReject: () => void;
+  onRemoveItem?: (itemId: string) => void;
   onClose: () => void;
 }
 
@@ -82,6 +83,7 @@ export const RegenerateWizard: React.FC<RegenerateWizardProps> = ({
   onGenerate,
   onAccept,
   onReject,
+  onRemoveItem,
   onClose,
 }) => {
   // Handle dialog open state based on step
@@ -156,6 +158,7 @@ export const RegenerateWizard: React.FC<RegenerateWizardProps> = ({
         error={error}
         onAccept={onAccept}
         onReject={onReject}
+        onRemoveItem={onRemoveItem}
         isApplying={isApplying}
         needsRefresh={needsRefresh}
       />

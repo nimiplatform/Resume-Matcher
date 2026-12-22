@@ -973,6 +973,8 @@ class ImproveResumeConfirmRequest(BaseModel):
     forced_keywords: list[str] = Field(default_factory=list, max_length=30)
     # Confirmed ("I have this") keywords to add to the master's skills list.
     master_skills_to_add: list[str] = Field(default_factory=list, max_length=30)
+    # Optional section keys rejected by the user during section-by-section review.
+    rejected_sections: list[str] = Field(default_factory=list, max_length=16)
 
     @model_validator(mode="after")
     def _validate_source_budget(self) -> "ImproveResumeConfirmRequest":

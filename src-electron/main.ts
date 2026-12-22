@@ -33,6 +33,7 @@ const {
 
 const { ResumeWorker } = await import('./resume-worker.js');
 const { RESUME_TUNNEL_ROUTES, createTunnelAuthForwarder } = await import('./tunnel-bridge.js');
+const { ElectronSessionLifecycle } = await import('./session-lifecycle.js');
 
 const APP_ID = 'io.github.nimiplatform.resume-matcher';
 const NATIVE_BUNDLE_IDENTIFIER = 'ai.nimi.apps.io.github.nimiplatform.resume-matcher';
@@ -58,11 +59,11 @@ let worker: ResumeWorkerType | undefined;
 let workspace: Promise<{ apiUrl: string; origin: string; token: string }> | undefined;
 let tunnelForwarder: TunnelAuthForwarder | undefined;
 let tunnelProxy: NimiElectronLocalAppTunnelProxy | undefined;
-let sessionGeneration = 0;
 let resettingRenderer = false;
 let quitting = false;
 let quitCleanupStarted = false;
 let quitCleanupDone = false;
+let sessionLifecycle: InstanceType<typeof ElectronSessionLifecycle> | undefined;
 
 async function stopTunnelAndWorkspace(options?: { unregisterBridge?: boolean }): Promise<void> {
   const closingProxy = tunnelProxy;
@@ -90,7 +91,7 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(IS_PRODUCTION_BUNDLE ? NATIVE_BUNDLE_IDENTIFIER : `ai.nimi.dev.apps.${APP_ID}`);
 }
 const chromeHost = createNimiElectronAppChromeHost({
-  metadata: { name: 'Resume Matcher', version: '1.4.0' },
+  metadata: { name: 'Resume Matcher', version: '1.4.1' },
   titleBarStyle: 'native',
   allowedRendererUrls,
   app,
@@ -104,6 +105,17 @@ registerNimiElectronAppAssetProtocolScheme(protocol);
 void app.whenReady().then(async () => {
   if (process.platform === 'darwin' && !IS_PRODUCTION_BUNDLE && windowIcon) app.dock?.setIcon(windowIcon);
   if (quitting) return;
+  const lifecycle = new ElectronSessionLifecycle({
+    isQuitting: () => quitting,
+    stopTunnelAndWorkspace: () => stopTunnelAndWorkspace(),
+    startTunnelForGeneration: (generation) => startTunnelForActiveSession(generation),
+    resetRenderer: () => resetAccountScopedRenderer(),
+    onTunnelError: (error) => {
+      process.stderr.write(`[resume-tunnel] ${error instanceof Error ? error.message : String(error)}\n`);
+    },
+  });
+  sessionLifecycle = lifecycle;
+
   const registeredBridge = registerNimiElectronAppBridge({
     chromeHost,
     appId: APP_ID,
@@ -114,29 +126,26 @@ void app.whenReady().then(async () => {
       'resume.workspace': async () => ({ apiUrl: (await ensureWorkspace()).apiUrl }),
     },
     onSessionReady: () => {
-      const generation = sessionGeneration;
-      void startTunnelForActiveSession(generation).catch((error: unknown) => {
-        if (quitting || generation !== sessionGeneration) return;
-        process.stderr.write(`[resume-tunnel] ${error instanceof Error ? error.message : String(error)}\n`);
-      });
+      void lifecycle.onSessionReady();
     },
-    onSessionInvalidated: () => {
-      sessionGeneration += 1;
-      void stopTunnelAndWorkspace();
-      resetAccountScopedRenderer();
+    onSessionInvalidated: (cause) => {
+      void lifecycle.onSessionInvalidated(cause);
     },
   });
   bridge = registeredBridge;
 
-  async function ensureWorkspace(): Promise<{ apiUrl: string; origin: string; token: string }> {
+  async function ensureWorkspace(expectedGeneration?: number): Promise<{ apiUrl: string; origin: string; token: string }> {
+    if (expectedGeneration === undefined) {
+      await lifecycle.waitForPending();
+    }
     if (worker?.controller.signal.aborted) {
       worker = undefined;
       workspace = undefined;
     }
     if (!workspace) {
-      const generation = sessionGeneration;
+      const generation = expectedGeneration ?? lifecycle.currentGeneration;
       workspace = (async () => {
-        if (quitting || generation !== sessionGeneration) {
+        if (quitting || generation !== lifecycle.currentGeneration) {
           throw new Error('Workspace session invalidated before worker startup');
         }
         const current = new ResumeWorker(registeredBridge.services);
@@ -148,7 +157,7 @@ void app.whenReady().then(async () => {
             IS_PRODUCTION_BUNDLE,
             new URL(rendererUrl).origin,
           );
-          if (quitting || generation !== sessionGeneration) {
+          if (quitting || generation !== lifecycle.currentGeneration) {
             await current.stop();
             throw new Error('Workspace session invalidated during worker startup');
           }
@@ -167,8 +176,8 @@ void app.whenReady().then(async () => {
   }
 
   async function startTunnelForActiveSession(generation: number): Promise<void> {
-    const ready = await ensureWorkspace();
-    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+    const ready = await ensureWorkspace(generation);
+    if (quitting || generation !== lifecycle.currentGeneration || !worker || worker.controller.signal.aborted) {
       return;
     }
     const previousProxy = tunnelProxy;
@@ -179,7 +188,7 @@ void app.whenReady().then(async () => {
     tunnelForwarder = undefined;
     await previousForwarder?.close().catch(() => undefined);
 
-    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+    if (quitting || generation !== lifecycle.currentGeneration || !worker || worker.controller.signal.aborted) {
       return;
     }
     const forwarder = await createTunnelAuthForwarder({
@@ -187,7 +196,7 @@ void app.whenReady().then(async () => {
       token: worker.token,
       routes: RESUME_TUNNEL_ROUTES,
     });
-    if (quitting || generation !== sessionGeneration || !worker || worker.controller.signal.aborted) {
+    if (quitting || generation !== lifecycle.currentGeneration || !worker || worker.controller.signal.aborted) {
       await forwarder.close().catch(() => undefined);
       return;
     }
@@ -205,7 +214,7 @@ void app.whenReady().then(async () => {
           }
         },
       });
-      if (quitting || generation !== sessionGeneration) {
+      if (quitting || generation !== lifecycle.currentGeneration) {
         await proxy.close().catch(() => undefined);
         await forwarder.close().catch(() => undefined);
         return;
@@ -246,12 +255,15 @@ app.on('before-quit', (event) => {
   if (quitCleanupDone) return;
   event.preventDefault();
   quitting = true;
-  sessionGeneration += 1;
+  sessionLifecycle?.bumpGenerationForQuit();
   if (quitCleanupStarted) return;
   quitCleanupStarted = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopTask = sessionLifecycle
+    ? sessionLifecycle.enqueue(() => stopTunnelAndWorkspace({ unregisterBridge: true }))
+    : stopTunnelAndWorkspace({ unregisterBridge: true });
   void Promise.race([
-    stopTunnelAndWorkspace({ unregisterBridge: true }),
+    stopTask,
     new Promise<void>((resolve) => {
       timer = setTimeout(resolve, QUIT_CLEANUP_TIMEOUT_MS);
       timer.unref?.();

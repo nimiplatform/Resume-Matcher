@@ -279,7 +279,8 @@
         "applying": "적용 중...",
         "loading": "개선된 내용을 생성하는 중...",
         "retryRefresh": "새로 고침 재시도",
-        "refreshing": "새로 고치는 중..."
+        "refreshing": "새로 고치는 중...",
+        "removeItem": "섹션 거절"
       },
       "errors": {
         "generationFailed": "콘텐츠 생성에 실패했습니다. 다시 시도해 주세요.",
@@ -716,7 +717,8 @@
       "applyNote": "적용한 변경은 편집기에 들어가고 일반 편집처럼 저장됩니다.",
       "discard": "버리기",
       "applyChanges": "변경 적용",
-      "checkError": "문장을 채점하지 못했습니다."
+      "checkError": "문장을 채점하지 못했습니다.",
+      "rejectSuggestion": "거절"
     }
   },
   "enrichment": {
@@ -846,7 +848,10 @@
       "awardChanges": "수상 내역 변경 사항",
       "rejectButton": "거부하고 다시 생성",
       "confirmButton": "확인하고 저장",
-      "heavyTag": "전면 재작성"
+      "heavyTag": "전면 재작성",
+      "keepSection": "섹션 수락",
+      "rejectSection": "섹션 거절",
+      "sectionRejected": "원본 유지"
     },
     "atsScore": {
       "title": "ATS 점수 상세",

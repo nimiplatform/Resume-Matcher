@@ -24,17 +24,23 @@ function requireScope(): NimiAppScope {
  */
 export async function resumeFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const scope = requireScope();
-  const signal = options.signal
-    ? AbortSignal.any([scope.signal, options.signal])
-    : scope.signal;
+  const callerSignal = options.signal;
+  const signal = callerSignal ? AbortSignal.any([scope.signal, callerSignal]) : scope.signal;
   const endpoint = new URL(url, 'https://resume.local');
   if (endpoint.origin !== 'https://resume.local' || !endpoint.pathname.startsWith('/api/v1/')) {
     throw new Error('RESUME_OPERATION_UNAVAILABLE');
   }
   const pathAndQuery = `${endpoint.pathname}${endpoint.search}`;
-  if (desktopApiUrl) {
-    return window.fetch(`${desktopApiUrl}${pathAndQuery}`, { ...options, signal });
+  const targetUrl = desktopApiUrl
+    ? `${desktopApiUrl}${pathAndQuery}`
+    : `/api/resume/${pathAndQuery.slice('/api/v1/'.length)}`;
+  try {
+    return await window.fetch(targetUrl, { ...options, signal });
+  } catch (error) {
+    // Distinguish a dropped Nimi scope / tunnel disconnect from a caller abort or request timeout.
+    if (scope.signal.aborted && !callerSignal?.aborted) {
+      throw new Error('RESUME_SESSION_ENDED', { cause: error });
+    }
+    throw error;
   }
-  const rewrittenUrl = `/api/resume/${pathAndQuery.slice('/api/v1/'.length)}`;
-  return window.fetch(rewrittenUrl, { ...options, signal });
 }

@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
-import { Check, ArrowsClockwise, CaretDown, CaretRight, SpinnerGap } from '@phosphor-icons/react';
+import { Check, ArrowsClockwise, CaretDown, CaretRight, SpinnerGap, X } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import type { RegenerateItemError, RegeneratedItem } from '@/lib/api/enrichment';
 
@@ -24,6 +24,7 @@ interface RegenerateDiffPreviewProps {
   error: string | null;
   onAccept: () => void;
   onReject: () => void;
+  onRemoveItem?: (itemId: string) => void;
   isApplying: boolean;
   needsRefresh?: boolean;
 }
@@ -43,6 +44,7 @@ export const RegenerateDiffPreview: React.FC<RegenerateDiffPreviewProps> = ({
   error,
   onAccept,
   onReject,
+  onRemoveItem,
   isApplying,
   needsRefresh = false,
 }) => {
@@ -126,28 +128,45 @@ export const RegenerateDiffPreview: React.FC<RegenerateDiffPreviewProps> = ({
             {regeneratedItems.map((item) => (
               <div key={item.item_id} className="border border-ink">
                 {/* Item Header */}
-                <button
-                  type="button"
-                  onClick={() => toggleItem(item.item_id)}
-                  aria-expanded={expandedItems.has(item.item_id)}
-                  aria-label={
-                    expandedItems.has(item.item_id)
-                      ? t('builder.regenerate.diffPreview.collapseItem', {
-                          item: getItemLabel(item),
-                        })
-                      : t('builder.regenerate.diffPreview.expandItem', { item: getItemLabel(item) })
-                  }
-                  className="w-full p-4 flex items-center justify-between bg-canvas hover:bg-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                >
-                  <span className="font-mono text-sm tracking-wider font-medium truncate">
-                    {getItemLabel(item)}
-                  </span>
-                  {expandedItems.has(item.item_id) ? (
-                    <CaretDown aria-hidden="true" className="size-4" />
-                  ) : (
-                    <CaretRight aria-hidden="true" className="size-4" />
+                <div className="flex items-center justify-between gap-2 bg-canvas">
+                  <button
+                    type="button"
+                    onClick={() => toggleItem(item.item_id)}
+                    aria-expanded={expandedItems.has(item.item_id)}
+                    aria-label={
+                      expandedItems.has(item.item_id)
+                        ? t('builder.regenerate.diffPreview.collapseItem', {
+                            item: getItemLabel(item),
+                          })
+                        : t('builder.regenerate.diffPreview.expandItem', { item: getItemLabel(item) })
+                    }
+                    className="flex flex-1 items-center justify-between p-4 hover:bg-panel transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                  >
+                    <span className="font-mono text-sm tracking-wider font-medium truncate">
+                      {getItemLabel(item)}
+                    </span>
+                    {expandedItems.has(item.item_id) ? (
+                      <CaretDown aria-hidden="true" className="size-4" />
+                    ) : (
+                      <CaretRight aria-hidden="true" className="size-4" />
+                    )}
+                  </button>
+                  {onRemoveItem && (
+                    <div className="pr-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`${t('builder.regenerate.diffPreview.removeItem')} — ${getItemLabel(item)}`}
+                        onClick={() => onRemoveItem(item.item_id)}
+                        disabled={isApplying || needsRefresh}
+                      >
+                        <X aria-hidden="true" className="size-4" />
+                        {t('builder.regenerate.diffPreview.removeItem')}
+                      </Button>
+                    </div>
                   )}
-                </button>
+                </div>
 
                 {/* Item Diff Content */}
                 {expandedItems.has(item.item_id) && (
@@ -246,7 +265,11 @@ export const RegenerateDiffPreview: React.FC<RegenerateDiffPreviewProps> = ({
             <ArrowsClockwise aria-hidden="true" />
             {t('builder.regenerate.diffPreview.rejectButton')}
           </Button>
-          <Button variant="success" onClick={onAccept} disabled={isApplying}>
+          <Button
+            variant="success"
+            onClick={onAccept}
+            disabled={isApplying || (!needsRefresh && regeneratedItems.length === 0)}
+          >
             {isApplying ? (
               <>
                 <SpinnerGap className="size-4 animate-spin" aria-hidden="true" />

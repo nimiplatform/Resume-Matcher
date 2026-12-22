@@ -309,7 +309,8 @@
         "applying": "Aplicando...",
         "loading": "Gerando conteúdo aprimorado...",
         "retryRefresh": "Tentar atualizar novamente",
-        "refreshing": "Atualizando..."
+        "refreshing": "Atualizando...",
+        "removeItem": "Rejeitar seção"
       },
       "errors": {
         "generationFailed": "Falha ao gerar o conteúdo. Tente novamente.",
@@ -716,7 +717,8 @@
       "applyNote": "As mudanças aplicadas vão para o editor e são salvas como qualquer edição.",
       "discard": "Descartar",
       "applyChanges": "Aplicar mudanças",
-      "checkError": "Não foi possível pontuar a escrita."
+      "checkError": "Não foi possível pontuar a escrita.",
+      "rejectSuggestion": "Rejeitar"
     }
   },
   "enrichment": {
@@ -846,7 +848,10 @@
       "awardChanges": "Alterações de prêmios",
       "rejectButton": "Rejeitar e regenerar",
       "confirmButton": "Confirmar e salvar",
-      "heavyTag": "Reescrita completa"
+      "heavyTag": "Reescrita completa",
+      "keepSection": "Aceitar seção",
+      "rejectSection": "Rejeitar seção",
+      "sectionRejected": "Mantendo original"
     },
     "atsScore": {
       "title": "Detalhamento da pontuação ATS",

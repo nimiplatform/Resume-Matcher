@@ -174,6 +174,8 @@ interface ImproveResumeConfirmRequest {
   forced_keywords?: string[];
   /** Confirmed keywords to add to the master resume's skills. */
   master_skills_to_add?: string[];
+  /** Section keys rejected by the user during section-by-section review. */
+  rejected_sections?: string[];
 }
 
 function normalizeResumeId(resumeId: string): string {
@@ -201,13 +203,14 @@ export interface ResumeListItem {
 
 async function postImprove(
   endpoint: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  signal?: AbortSignal
 ): Promise<ImprovedResult> {
   let response: Response;
   try {
     // Use the configurable request timeout so NEXT_PUBLIC_REQUEST_TIMEOUT_MS
     // actually applies to the long-running improve/preview/confirm calls (#776).
-    response = await apiPost(endpoint, payload, DEFAULT_TIMEOUT_MS);
+    response = await apiPost(endpoint, payload, DEFAULT_TIMEOUT_MS, signal);
   } catch (networkError) {
     console.error(`Network error during ${endpoint}:`, networkError);
     throw networkError;
@@ -230,12 +233,18 @@ async function postImprove(
 /** Uploads job descriptions and returns a job_id */
 export async function uploadJobDescriptions(
   descriptions: string[],
-  resumeId: string
+  resumeId: string,
+  signal?: AbortSignal
 ): Promise<string> {
-  const res = await apiPost('/jobs/upload', {
-    job_descriptions: descriptions,
-    resume_id: resumeId,
-  });
+  const res = await apiPost(
+    '/jobs/upload',
+    {
+      job_descriptions: descriptions,
+      resume_id: resumeId,
+    },
+    undefined,
+    signal
+  );
   if (!res.ok) throw new Error(`Upload failed with status ${res.status}`);
   const data = await res.json();
   return data.job_id[0];
@@ -265,19 +274,25 @@ export async function previewImproveResume(
     maxPages?: number;
     /** Id to follow the live stages with subscribeToProgress. */
     progressId?: string;
+    /** Abort signal cancelled when the session disconnects or user leaves. */
+    signal?: AbortSignal;
   }
 ): Promise<ImprovedResult> {
-  return postImprove('/resumes/improve/preview', {
-    resume_id: resumeId,
-    job_id: jobId,
-    prompt_id: promptId ?? null,
-    ...(options?.progressId ? { progress_id: options.progressId } : {}),
-    ...(options?.maxBulletsPerEntry !== undefined
-      ? { max_bullets_per_entry: options.maxBulletsPerEntry }
-      : {}),
-    ...(options?.pageFit !== undefined ? { page_fit: options.pageFit } : {}),
-    ...(options?.maxPages !== undefined ? { max_pages: options.maxPages } : {}),
-  });
+  return postImprove(
+    '/resumes/improve/preview',
+    {
+      resume_id: resumeId,
+      job_id: jobId,
+      prompt_id: promptId ?? null,
+      ...(options?.progressId ? { progress_id: options.progressId } : {}),
+      ...(options?.maxBulletsPerEntry !== undefined
+        ? { max_bullets_per_entry: options.maxBulletsPerEntry }
+        : {}),
+      ...(options?.pageFit !== undefined ? { page_fit: options.pageFit } : {}),
+      ...(options?.maxPages !== undefined ? { max_pages: options.maxPages } : {}),
+    },
+    options?.signal
+  );
 }
 
 /** A job keyword to work into a preview; `attested` = the user confirmed "I have this". */
@@ -290,25 +305,34 @@ export interface ForcedKeywordInput {
  * Works chosen job keywords into a preview. The result is a new preview (new
  * preview_id) to review and confirm; nothing is saved yet.
  */
-export async function applyKeywords(payload: {
-  resume_id: string;
-  job_id: string;
-  preview_id: string;
-  improved_data: ResumeData;
-  keywords: ForcedKeywordInput[];
-  prompt_id?: string;
-}): Promise<ImprovedResult> {
+export async function applyKeywords(
+  payload: {
+    resume_id: string;
+    job_id: string;
+    preview_id: string;
+    improved_data: ResumeData;
+    keywords: ForcedKeywordInput[];
+    prompt_id?: string;
+  },
+  signal?: AbortSignal
+): Promise<ImprovedResult> {
   return postImprove(
     '/resumes/improve/apply-keywords',
-    payload as unknown as Record<string, unknown>
+    payload as unknown as Record<string, unknown>,
+    signal
   );
 }
 
 /** Confirms and saves a tailored resume */
 export async function confirmImproveResume(
-  payload: ImproveResumeConfirmRequest
+  payload: ImproveResumeConfirmRequest,
+  signal?: AbortSignal
 ): Promise<ImprovedResult> {
-  return postImprove('/resumes/improve/confirm', payload as unknown as Record<string, unknown>);
+  return postImprove(
+    '/resumes/improve/confirm',
+    payload as unknown as Record<string, unknown>,
+    signal
+  );
 }
 
 /** Fetches a raw resume record for previewing the original upload */

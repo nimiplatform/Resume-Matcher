@@ -157,8 +157,11 @@ export interface RegenerateResponse {
  * Regenerate selected resume items based on user feedback.
  * Uses AI to rewrite content addressing user's concerns.
  */
-export async function regenerateItems(request: RegenerateRequest): Promise<RegenerateResponse> {
-  const res = await apiPost('/enrichment/regenerate', request);
+export async function regenerateItems(
+  request: RegenerateRequest,
+  signal?: AbortSignal
+): Promise<RegenerateResponse> {
+  const res = await apiPost('/enrichment/regenerate', request, undefined, signal);
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -173,9 +176,15 @@ export async function regenerateItems(request: RegenerateRequest): Promise<Regen
  */
 export async function applyRegeneratedItems(
   resumeId: string,
-  regeneratedItems: RegeneratedItem[]
+  regeneratedItems: RegeneratedItem[],
+  signal?: AbortSignal
 ): Promise<{ message: string; updated_items: number }> {
-  const res = await apiPost(`/enrichment/apply-regenerated/${resumeId}`, regeneratedItems);
+  const res = await apiPost(
+    `/enrichment/apply-regenerated/${resumeId}`,
+    regeneratedItems,
+    undefined,
+    signal
+  );
 
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

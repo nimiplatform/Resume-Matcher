@@ -309,7 +309,8 @@
         "applying": "Applying...",
         "loading": "Generating improved content...",
         "retryRefresh": "Retry refresh",
-        "refreshing": "Refreshing..."
+        "refreshing": "Refreshing...",
+        "removeItem": "Reject section"
       },
       "errors": {
         "generationFailed": "Failed to generate content. Please try again.",
@@ -716,7 +717,8 @@
       "applyNote": "Applied changes go into the editor and save like any edit.",
       "discard": "Discard",
       "applyChanges": "Apply changes",
-      "checkError": "Could not score the writing."
+      "checkError": "Could not score the writing.",
+      "rejectSuggestion": "Reject"
     }
   },
   "enrichment": {
@@ -846,7 +848,10 @@
       "awardChanges": "Award Changes",
       "rejectButton": "Reject & Regenerate",
       "confirmButton": "Confirm & Save",
-      "heavyTag": "Heavy rewrite"
+      "heavyTag": "Heavy rewrite",
+      "keepSection": "Accept section",
+      "rejectSection": "Reject section",
+      "sectionRejected": "Keeping original"
     },
     "atsScore": {
       "title": "ATS Score Breakdown",

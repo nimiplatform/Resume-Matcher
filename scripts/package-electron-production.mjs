@@ -255,10 +255,16 @@ async function listTreePaths(rootDir, prefix = '') {
 async function assertCleanAppBundle(resourcesRoot) {
   const asarPaths = await listAsarPaths(path.join(resourcesRoot, 'app.asar'));
   const unpackedPaths = await listTreePaths(path.join(resourcesRoot, 'app.asar.unpacked'));
-  const allPaths = [...asarPaths, ...unpackedPaths];
+  const extraResourcePaths = [
+    ...(await listTreePaths(path.join(resourcesRoot, 'resume-worker'), 'resume-worker')),
+    ...(await listTreePaths(path.join(resourcesRoot, 'resume-browser'), 'resume-browser')),
+  ];
+  const allPaths = [...asarPaths, ...unpackedPaths, ...extraResourcePaths];
   const forbiddenPatterns = [
     /(?:^|\/)@electron-internal(?:\/|$)/,
     /(?:^|\/)node_modules\/typescript(?:\/|$)/,
+    /\.py[co]$/i,
+    /(?:^|\/)__pycache__(?:\/|$)/,
     ...(APP_DECLARES_SHARP
       ? [MACOS_BUILD
         ? /(?:^|\/)@img\/sharp-(?:libvips-)?(?!darwin-arm64(?:\/|$))/

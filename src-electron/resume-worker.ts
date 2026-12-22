@@ -76,6 +76,69 @@ async function forceKillProcessTree(child: ChildProcessWithoutNullStreams): Prom
   }
 }
 
+export interface WorkerSpawnSpec {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly env: Record<string, string | undefined>;
+}
+
+/**
+ * Builds the isolated spawn specification for the Resume Matcher Python worker.
+ * - Unpackaged development invokes Python with `-I -B -X utf8`.
+ * - Packaged production ignores host Python/worker environment overrides and runs
+ *   the bundled executable with explicit safe environment variables only.
+ */
+export function buildWorkerSpawnSpec(options: {
+  readonly root: string;
+  readonly dataDir: string;
+  readonly workspaceId: string;
+  readonly token: string;
+  readonly rendererOrigin: string;
+  readonly packaged: boolean;
+  readonly resourcesPath?: string;
+  readonly platform?: NodeJS.Platform;
+  readonly hostEnv?: Readonly<Record<string, string | undefined>>;
+}): WorkerSpawnSpec {
+  const platform = options.platform ?? process.platform;
+  const win = platform === "win32";
+  const hostEnv = options.hostEnv ?? process.env;
+  const resourcesPath =
+    options.resourcesPath ??
+    (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ??
+    "";
+  const cwd = options.packaged
+    ? path.join(resourcesPath, "resume-worker")
+    : path.join(options.root, "apps/backend");
+  const command = options.packaged
+    ? path.join(cwd, win ? "resume-worker.exe" : "resume-worker")
+    : path.join(cwd, ".venv", win ? "Scripts/python.exe" : "bin/python");
+  const args = options.packaged ? [] : ["-I", "-B", "-X", "utf8", "-m", "app.nimi_worker"];
+  const env: Record<string, string | undefined> = {
+    PATH: hostEnv.PATH,
+    HOME: hostEnv.HOME,
+    SYSTEMROOT: hostEnv.SYSTEMROOT,
+    TEMP: hostEnv.TEMP,
+    TMPDIR: hostEnv.TMPDIR,
+    PYTHON_DOTENV_DISABLED: "1",
+    PYTHONDONTWRITEBYTECODE: "1",
+    PYTHONNOUSERSITE: "1",
+    PYTHONUTF8: "1",
+    PYTHONUNBUFFERED: "1",
+    DATA_DIR: options.dataDir,
+    RESUME_WORKSPACE_ID: options.workspaceId,
+    RESUME_PROCESS_TOKEN: options.token,
+    RESUME_RENDERER_ORIGIN: options.rendererOrigin,
+    RESUME_PRINT_ROOT: options.packaged
+      ? path.join(resourcesPath, "dist-print")
+      : path.join(options.root, "dist-print"),
+    ...(options.packaged
+      ? { PLAYWRIGHT_BROWSERS_PATH: path.join(resourcesPath, "resume-browser") }
+      : {}),
+  };
+  return { command, args, cwd, env };
+}
+
 export class ResumeWorker {
   readonly token = randomBytes(32).toString("hex");
   readonly controller = new AbortController();
@@ -114,35 +177,17 @@ export class ResumeWorker {
     await mkdir(data, { recursive: true, mode: 0o700 });
     this.controller.signal.throwIfAborted();
     const win = process.platform === "win32";
-    const cwd = packaged
-      ? path.join(process.resourcesPath, "resume-worker")
-      : path.join(root, "apps/backend");
-    const command = packaged
-      ? path.join(cwd, win ? "resume-worker.exe" : "resume-worker")
-      : path.join(cwd, ".venv", win ? "Scripts/python.exe" : "bin/python");
-    const env: NodeJS.ProcessEnv = {
-      PATH: process.env.PATH,
-      HOME: process.env.HOME,
-      SYSTEMROOT: process.env.SYSTEMROOT,
-      TEMP: process.env.TEMP,
-      TMPDIR: process.env.TMPDIR,
-      PYTHON_DOTENV_DISABLED: "1",
-      PYTHONUTF8: "1",
-      PYTHONUNBUFFERED: "1",
-      DATA_DIR: data,
-      RESUME_WORKSPACE_ID: id,
-      RESUME_PROCESS_TOKEN: this.token,
-      RESUME_RENDERER_ORIGIN: rendererOrigin,
-      RESUME_PRINT_ROOT: packaged
-        ? path.join(process.resourcesPath, "dist-print")
-        : path.join(root, "dist-print"),
-      ...(packaged
-        ? { PLAYWRIGHT_BROWSERS_PATH: path.join(process.resourcesPath, "resume-browser") }
-        : {}),
-    };
-    const child = spawn(command, packaged ? [] : ["-m", "app.nimi_worker"], {
-      cwd,
-      env,
+    const spawnSpec = buildWorkerSpawnSpec({
+      root,
+      dataDir: data,
+      workspaceId: id,
+      token: this.token,
+      rendererOrigin,
+      packaged,
+    });
+    const child = spawn(spawnSpec.command, [...spawnSpec.args], {
+      cwd: spawnSpec.cwd,
+      env: spawnSpec.env,
       windowsHide: true,
       detached: !win,
       stdio: "pipe",

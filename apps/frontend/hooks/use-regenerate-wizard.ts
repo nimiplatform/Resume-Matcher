@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useContext, useEffect, useRef } from 'react';
 import { useOperationOwner } from './use-operation-owner';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import { regenerateItems as regenerateItemsApi, applyRegeneratedItems } from '@/lib/api/enrichment';
 import type {
   RegenerateItemError,
@@ -50,6 +51,7 @@ interface UseRegenerateWizardReturn {
   generate: () => Promise<void>;
   acceptChanges: () => Promise<void>;
   rejectAndRegenerate: () => void;
+  removeRegeneratedItem: (itemId: string) => void;
   reset: () => void;
 }
 
@@ -66,9 +68,12 @@ export function useRegenerateWizard({
   onError,
 }: UseRegenerateWizardProps): UseRegenerateWizardReturn {
   const { t } = useTranslations();
+  const reconnecting = useContext(ResumeConnection) === 'reconnecting';
   const { begin, isCurrent, invalidate } = useOperationOwner(resumeId);
   const applied = useRef(false);
   const applying = useRef(false);
+  const requestControllerRef = useRef<AbortController | null>(null);
+  const wasReconnectingRef = useRef(reconnecting);
   const [needsRefresh, setNeedsRefresh] = useState(false);
 
   // Step state
@@ -100,6 +105,7 @@ export function useRegenerateWizard({
 
   // Generate new content using AI
   const generate = useCallback(async () => {
+    if (reconnecting) return;
     const token = begin();
     if (token === null) return;
     applied.current = false;
@@ -109,6 +115,9 @@ export function useRegenerateWizard({
       return;
     }
 
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
     setIsGenerating(true);
     setStep('generating');
     setError(null);
@@ -121,7 +130,7 @@ export function useRegenerateWizard({
         output_language: outputLanguage,
       };
 
-      const response = await regenerateItemsApi(request);
+      const response = await regenerateItemsApi(request, controller.signal);
       if (!isCurrent(token)) return;
       setRegeneratedItems(response.regenerated_items);
       setRegenerateErrors(response.errors ?? []);
@@ -133,12 +142,15 @@ export function useRegenerateWizard({
       setStep('instructing'); // Go back to instruction step on error
       onError?.(errorMessage);
     } finally {
+      if (requestControllerRef.current === controller) requestControllerRef.current = null;
       if (isCurrent(token)) setIsGenerating(false);
     }
-  }, [resumeId, selectedItems, instruction, outputLanguage, onError, t, begin, isCurrent]);
+  }, [resumeId, selectedItems, instruction, outputLanguage, onError, t, begin, isCurrent, reconnecting]);
 
   // Reset all state
   const reset = useCallback(() => {
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
     invalidate();
     applied.current = false;
     applying.current = false;
@@ -155,22 +167,44 @@ export function useRegenerateWizard({
 
   useEffect(() => reset(), [resumeId, reset]);
 
+  // Abort in-flight regeneration/apply when disconnected without auto-resubmitting on reconnect.
+  useEffect(() => {
+    const startedReconnecting = reconnecting && !wasReconnectingRef.current;
+    wasReconnectingRef.current = reconnecting;
+    if (!startedReconnecting) return;
+    if (!isGenerating && !isApplying && !requestControllerRef.current) return;
+
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
+    invalidate();
+    applying.current = false;
+    setIsGenerating(false);
+    setIsApplying(false);
+    setError('Failed to fetch');
+    if (step === 'generating') {
+      setStep('instructing');
+    }
+  }, [reconnecting, isGenerating, isApplying, invalidate, step]);
+
   // Accept and apply the changes
   const acceptChanges = useCallback(async () => {
-    if (applying.current) return;
+    if (applying.current || reconnecting) return;
     if (regeneratedItems.length === 0) {
       setError('No changes to apply');
       return;
     }
     const token = begin();
     if (token === null) return;
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
     applying.current = true;
     setIsApplying(true);
     setError(null);
 
     try {
       if (!applied.current) {
-        await applyRegeneratedItems(resumeId, regeneratedItems);
+        await applyRegeneratedItems(resumeId, regeneratedItems, controller.signal);
         if (!isCurrent(token)) return;
         applied.current = true;
         setNeedsRefresh(true);
@@ -188,22 +222,30 @@ export function useRegenerateWizard({
       setError(errorMessage);
       onError?.(errorMessage);
     } finally {
+      if (requestControllerRef.current === controller) requestControllerRef.current = null;
       if (isCurrent(token)) {
         applying.current = false;
         setIsApplying(false);
       }
     }
-  }, [resumeId, regeneratedItems, onSuccess, onError, reset, begin, isCurrent, t]);
+  }, [resumeId, regeneratedItems, onSuccess, onError, reset, begin, isCurrent, t, reconnecting]);
 
   // Reject changes and go back to instruction step
   const rejectAndRegenerate = useCallback(() => {
     if (applied.current) return;
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = null;
     invalidate();
     setRegeneratedItems([]);
     setRegenerateErrors([]);
     setError(null);
     setStep('instructing');
   }, [invalidate]);
+
+  const removeRegeneratedItem = useCallback((itemId: string) => {
+    if (applied.current) return;
+    setRegeneratedItems((prev) => prev.filter((item) => item.item_id !== itemId));
+  }, []);
 
   return {
     step,
@@ -222,6 +264,7 @@ export function useRegenerateWizard({
     generate,
     acceptChanges,
     rejectAndRegenerate,
+    removeRegeneratedItem,
     reset,
   };
 }

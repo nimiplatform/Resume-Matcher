@@ -729,6 +729,109 @@ def _validate_confirm_payload(
         )
 
 
+_VALID_REJECTED_SECTIONS = frozenset(
+    {
+        "summary",
+        "skills",
+        "certifications",
+        "languages",
+        "awards",
+        "experience",
+        "descriptions",
+        "education",
+        "project",
+    }
+)
+
+
+def _restore_entry_descriptions(
+    original_entries: list[dict[str, Any]],
+    improved_entries: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    by_id = {
+        entry.get("id"): entry
+        for entry in original_entries
+        if isinstance(entry, dict) and entry.get("id") is not None
+    }
+    restored: list[dict[str, Any]] = []
+    for index, entry in enumerate(improved_entries):
+        if not isinstance(entry, dict):
+            restored.append(entry)
+            continue
+        source = by_id.get(entry.get("id"))
+        if source is None and index < len(original_entries):
+            candidate = original_entries[index]
+            if isinstance(candidate, dict):
+                source = candidate
+        updated = copy.deepcopy(entry)
+        if source is not None:
+            if "description" in source:
+                updated["description"] = copy.deepcopy(source.get("description", []))
+            if "descriptionStyles" in source:
+                updated["descriptionStyles"] = copy.deepcopy(
+                    source.get("descriptionStyles")
+                )
+        restored.append(updated)
+    return restored
+
+
+def _apply_rejected_sections(
+    original: dict[str, Any],
+    improved: dict[str, Any],
+    rejected_sections: list[str],
+) -> dict[str, Any]:
+    if not rejected_sections:
+        return improved
+    normalized = [section.strip() for section in rejected_sections if section.strip()]
+    unknown = [section for section in normalized if section not in _VALID_REJECTED_SECTIONS]
+    if unknown:
+        raise ValueError(f"Unsupported rejected sections: {', '.join(sorted(set(unknown)))}")
+
+    merged = copy.deepcopy(improved)
+    original_additional = original.get("additional") if isinstance(original.get("additional"), dict) else {}
+    merged_additional = merged.get("additional") if isinstance(merged.get("additional"), dict) else {}
+    rejected_set = set(normalized)
+
+    if "summary" in rejected_set:
+        merged["summary"] = copy.deepcopy(original.get("summary"))
+    if "skills" in rejected_set:
+        merged_additional["technicalSkills"] = copy.deepcopy(
+            original_additional.get("technicalSkills", [])
+        )
+    if "certifications" in rejected_set:
+        merged_additional["certificationsTraining"] = copy.deepcopy(
+            original_additional.get("certificationsTraining", [])
+        )
+    if "languages" in rejected_set:
+        merged_additional["languages"] = copy.deepcopy(
+            original_additional.get("languages", [])
+        )
+    if "awards" in rejected_set:
+        merged_additional["awards"] = copy.deepcopy(
+            original_additional.get("awards", [])
+        )
+    if merged_additional or "additional" in merged:
+        merged["additional"] = merged_additional
+    if "experience" in rejected_set:
+        merged["workExperience"] = copy.deepcopy(original.get("workExperience", []))
+    if "education" in rejected_set:
+        merged["education"] = copy.deepcopy(original.get("education", []))
+    if "project" in rejected_set:
+        merged["personalProjects"] = copy.deepcopy(original.get("personalProjects", []))
+    if "descriptions" in rejected_set:
+        if "experience" not in rejected_set:
+            merged["workExperience"] = _restore_entry_descriptions(
+                original.get("workExperience", []) if isinstance(original.get("workExperience"), list) else [],
+                merged.get("workExperience", []) if isinstance(merged.get("workExperience"), list) else [],
+            )
+        if "project" not in rejected_set:
+            merged["personalProjects"] = _restore_entry_descriptions(
+                original.get("personalProjects", []) if isinstance(original.get("personalProjects"), list) else [],
+                merged.get("personalProjects", []) if isinstance(merged.get("personalProjects"), list) else [],
+            )
+    return merged
+
+
 async def _generate_auxiliary_messages(
     improved_data: dict[str, Any],
     job_content: str,
@@ -1926,6 +2029,18 @@ async def improve_resume_confirm_endpoint(
                     "Registered preview no longer satisfies preservation rules"
                 )
             _validate_confirm_payload(original, improved_data, allow_appended_rows=True)
+            if request.rejected_sections:
+                confirmed_data = _apply_rejected_sections(
+                    original, improved_data, request.rejected_sections
+                )
+                confirmed_data = ResumeData.model_validate(
+                    finalize_ai_resume(original, confirmed_data, allow_appended_rows=True)
+                ).model_dump()
+                _validate_confirm_payload(
+                    original, confirmed_data, allow_appended_rows=True
+                )
+            else:
+                confirmed_data = improved_data
         except ValueError as e:
             logger.warning("Resume confirm rejected: %s", e)
             raise HTTPException(
@@ -1936,12 +2051,12 @@ async def improve_resume_confirm_endpoint(
         stage = "calculate_diff"
         response_warnings: list[str] = []
         diff_summary, detailed_changes, diff_error = _calculate_diff_from_resume(
-            resume, improved_data, original
+            resume, confirmed_data, original
         )
         if diff_error:
             response_warnings.append(DIFF_UNAVAILABLE_WARNING)
         if original:
-            response_warnings.extend(grounding_review_warnings(original, improved_data))
+            response_warnings.extend(grounding_review_warnings(original, confirmed_data))
 
         # The durable claim lasts longer than the bounded external work. Other
         # workers return a retryable conflict instead of duplicating generation.
@@ -1954,7 +2069,7 @@ async def improve_resume_confirm_endpoint(
             aux_warnings,
         ) = await asyncio.wait_for(
             _generate_auxiliary_messages(
-                improved_data,
+                confirmed_data,
                 job["content"],
                 language,
                 feature_config.get("enable_cover_letter", False),
@@ -1965,13 +2080,13 @@ async def improve_resume_confirm_endpoint(
             timeout=remaining_timeout(),
         )
         response_warnings.extend(aux_warnings)
-        improved_text = json.dumps(improved_data, indent=2)
+        improved_text = json.dumps(confirmed_data, indent=2)
         request_id = str(uuid4())
         response = ImproveResumeData(
             request_id=request_id,
             resume_id=None,
             job_id=request.job_id,
-            resume_preview=request.improved_data,
+            resume_preview=ResumeData.model_validate(confirmed_data),
             improvements=claim.improvements or [],
             markdownOriginal=resume["content"],
             markdownImproved=improved_text,
@@ -1988,9 +2103,9 @@ async def improve_resume_confirm_endpoint(
         if job_keywords is not None:
             try:
                 ats_record = _score_tailored_data(
-                    improved_data,
+                    confirmed_data,
                     job_keywords,
-                    await _grounding_master_data(resume) or improved_data,
+                    await _grounding_master_data(resume) or confirmed_data,
                 )
             except Exception:
                 logger.warning("ATS score at confirmation failed", exc_info=True)
@@ -2003,7 +2118,7 @@ async def improve_resume_confirm_endpoint(
                 "filename": f"tailored_{resume.get('filename', 'resume')}",
                 "is_master": False,
                 "parent_id": request.resume_id,
-                "processed_data": improved_data,
+                "processed_data": confirmed_data,
                 "processing_status": "ready",
                 "cover_letter": cover_letter,
                 "outreach_message": outreach_message,

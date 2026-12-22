@@ -44,6 +44,10 @@ interface DiffPreviewModalProps {
   scoreChange?: { before: number; after: number } | null;
   /** Another action (applying keywords) is running: saving or rejecting must wait. */
   actionsDisabled?: boolean;
+  /** Optional section keys rejected by the user during section-by-section review. */
+  rejectedSections?: ReadonlySet<string>;
+  /** Toggle whether a section's proposed changes will be accepted or kept from the original resume. */
+  onToggleSectionDecision?: (sectionKey: string) => void;
 }
 
 export function DiffPreviewModal({
@@ -62,6 +66,8 @@ export function DiffPreviewModal({
   resume,
   scoreChange,
   actionsDisabled = false,
+  rejectedSections,
+  onToggleSectionDecision,
 }: DiffPreviewModalProps) {
   const { t } = useTranslations();
   const [expandedSections, setExpandedSections] = useState<Set<string>>(
@@ -248,6 +254,11 @@ export function DiffPreviewModal({
                 count={summaryChanges.length}
                 isExpanded={expandedSections.has('summary')}
                 onToggle={() => toggleSection('summary')}
+                isRejected={Boolean(rejectedSections?.has('summary'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('summary') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {summaryChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -262,6 +273,11 @@ export function DiffPreviewModal({
                 count={skillChanges.length}
                 isExpanded={expandedSections.has('skills')}
                 onToggle={() => toggleSection('skills')}
+                isRejected={Boolean(rejectedSections?.has('skills'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('skills') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {skillChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -276,6 +292,11 @@ export function DiffPreviewModal({
                 count={experienceChanges.length}
                 isExpanded={expandedSections.has('experience')}
                 onToggle={() => toggleSection('experience')}
+                isRejected={Boolean(rejectedSections?.has('experience'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('experience') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {experienceChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -290,6 +311,13 @@ export function DiffPreviewModal({
                 count={descChanges.length}
                 isExpanded={expandedSections.has('descriptions')}
                 onToggle={() => toggleSection('descriptions')}
+                isRejected={Boolean(rejectedSections?.has('descriptions'))}
+                onToggleDecision={
+                  onToggleSectionDecision
+                    ? () => onToggleSectionDecision('descriptions')
+                    : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {descChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -304,6 +332,11 @@ export function DiffPreviewModal({
                 count={educationChanges.length}
                 isExpanded={expandedSections.has('education')}
                 onToggle={() => toggleSection('education')}
+                isRejected={Boolean(rejectedSections?.has('education'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('education') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {educationChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -318,6 +351,11 @@ export function DiffPreviewModal({
                 count={projectChanges.length}
                 isExpanded={expandedSections.has('project')}
                 onToggle={() => toggleSection('project')}
+                isRejected={Boolean(rejectedSections?.has('project'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('project') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {projectChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -332,6 +370,13 @@ export function DiffPreviewModal({
                 count={certChanges.length}
                 isExpanded={expandedSections.has('certifications')}
                 onToggle={() => toggleSection('certifications')}
+                isRejected={Boolean(rejectedSections?.has('certifications'))}
+                onToggleDecision={
+                  onToggleSectionDecision
+                    ? () => onToggleSectionDecision('certifications')
+                    : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {certChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -346,6 +391,11 @@ export function DiffPreviewModal({
                 count={languageChanges.length}
                 isExpanded={expandedSections.has('languages')}
                 onToggle={() => toggleSection('languages')}
+                isRejected={Boolean(rejectedSections?.has('languages'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('languages') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {languageChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -360,6 +410,11 @@ export function DiffPreviewModal({
                 count={awardChanges.length}
                 isExpanded={expandedSections.has('awards')}
                 onToggle={() => toggleSection('awards')}
+                isRejected={Boolean(rejectedSections?.has('awards'))}
+                onToggleDecision={
+                  onToggleSectionDecision ? () => onToggleSectionDecision('awards') : undefined
+                }
+                decisionDisabled={isConfirming || actionsDisabled}
               >
                 {awardChanges.map((change, idx) => (
                   <ChangeItem key={idx} change={change} highlight={highlighted} />
@@ -470,25 +525,62 @@ interface ChangeSectionProps {
   count: number;
   isExpanded: boolean;
   onToggle: () => void;
+  isRejected?: boolean;
+  onToggleDecision?: () => void;
+  decisionDisabled?: boolean;
   children: React.ReactNode;
 }
 
-function ChangeSection({ title, count, isExpanded, onToggle, children }: ChangeSectionProps) {
+function ChangeSection({
+  title,
+  count,
+  isExpanded,
+  onToggle,
+  isRejected = false,
+  onToggleDecision,
+  decisionDisabled = false,
+  children,
+}: ChangeSectionProps) {
+  const { t } = useTranslations();
+
   return (
     <div className="border-2 border-ink bg-white">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isExpanded}
-        className="flex w-full items-center justify-between p-3 transition-colors hover:bg-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-      >
-        <div className="flex items-center gap-2">
-          {isExpanded ? <CaretDown className="size-4" /> : <CaretRight className="size-4" />}
-          <span className="font-mono text-sm font-bold uppercase tracking-wider tabular-nums">
-            {title} ({count})
-          </span>
-        </div>
-      </button>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isExpanded}
+          className="flex flex-1 items-center justify-between p-3 text-left transition-colors hover:bg-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        >
+          <div className="flex items-center gap-2">
+            {isExpanded ? <CaretDown className="size-4" /> : <CaretRight className="size-4" />}
+            <span className="font-mono text-sm font-bold uppercase tracking-wider tabular-nums">
+              {title} ({count})
+            </span>
+            {isRejected && (
+              <span className="border border-ink bg-panel px-2 py-1 font-mono text-xs uppercase text-steel">
+                {t('tailor.diffModal.sectionRejected')}
+              </span>
+            )}
+          </div>
+        </button>
+
+        {onToggleDecision && (
+          <div className="pr-3">
+            <Button
+              type="button"
+              size="sm"
+              variant={isRejected ? 'outline' : 'ghost'}
+              aria-pressed={!isRejected}
+              aria-label={`${isRejected ? t('tailor.diffModal.keepSection') : t('tailor.diffModal.rejectSection')} — ${title}`}
+              onClick={onToggleDecision}
+              disabled={decisionDisabled}
+            >
+              {isRejected ? t('tailor.diffModal.keepSection') : t('tailor.diffModal.rejectSection')}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {isExpanded && <div className="space-y-3 border-t-2 border-ink p-4">{children}</div>}
     </div>

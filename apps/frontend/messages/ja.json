@@ -309,7 +309,8 @@
         "applying": "適用中...",
         "loading": "改善された内容を生成中...",
         "retryRefresh": "再読み込み",
-        "refreshing": "再読み込み中..."
+        "refreshing": "再読み込み中...",
+        "removeItem": "セクションを却下"
       },
       "errors": {
         "generationFailed": "生成に失敗しました。もう一度お試しください。",
@@ -716,7 +717,8 @@
       "applyNote": "適用した変更はエディターに入り、通常の編集と同じように保存されます。",
       "discard": "破棄",
       "applyChanges": "変更を適用",
-      "checkError": "文章を採点できませんでした。"
+      "checkError": "文章を採点できませんでした。",
+      "rejectSuggestion": "却下"
     }
   },
   "enrichment": {
@@ -846,7 +848,10 @@
       "awardChanges": "賞の変更",
       "rejectButton": "拒否して再生成",
       "confirmButton": "確認して保存",
-      "heavyTag": "大幅な書き直し"
+      "heavyTag": "大幅な書き直し",
+      "keepSection": "セクションを採用",
+      "rejectSection": "セクションを却下",
+      "sectionRejected": "原文を維持"
     },
     "atsScore": {
       "title": "ATSスコアの内訳",

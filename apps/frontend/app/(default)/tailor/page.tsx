@@ -29,6 +29,7 @@ import {
   type ResumeListItem,
 } from '@/lib/api/resume';
 import { newProgressId, subscribeToProgress } from '@/lib/api/progress';
+import { runWithRequestSignal } from '@/lib/api/client';
 import type { WritingReport } from '@/lib/api/writing';
 import { keywordInText, resumeKeywordText } from '@/lib/utils/keyword-matcher';
 import {
@@ -88,6 +89,9 @@ export default function TailorPage() {
   // Diff preview modal state
   const [showDiffModal, setShowDiffModal] = useState(false);
   const [pendingResult, setPendingResult] = useState<ImprovedResult | null>(null);
+  const [rejectedSections, setRejectedSections] = useState<Set<string>>(() => new Set());
+  const inFlightControllerRef = useRef<AbortController | null>(null);
+  const stopProgressRef = useRef<(() => void) | null>(null);
   // The last ATS result stays visible after the diff modal closes; cleared when a new run starts.
   const [atsResult, setAtsResult] = useState<ATSScore | null>(null);
   // Template the preview was fitted with; the ATS card warns on two-column layouts.
@@ -143,10 +147,66 @@ export default function TailorPage() {
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      inFlightControllerRef.current?.abort();
+      inFlightControllerRef.current = null;
+      stopProgressRef.current?.();
+      stopProgressRef.current = null;
     };
   }, []);
 
   const reconnecting = React.useContext(ResumeConnection) === 'reconnecting';
+  const wasReconnectingRef = useRef(reconnecting);
+
+  // Abort any in-flight tailoring/matching operation immediately on tunnel disconnect
+  // without auto-resubmitting when the connection returns.
+  useEffect(() => {
+    const startedReconnecting = reconnecting && !wasReconnectingRef.current;
+    wasReconnectingRef.current = reconnecting;
+    if (!startedReconnecting) return;
+
+    const hadInFlightWork =
+      inFlightControllerRef.current !== null ||
+      confirmationBusy.current ||
+      missingDiffConfirmInFlight.current ||
+      isLoading ||
+      isGenerating ||
+      keywordBusy ||
+      isConfirming;
+
+    if (!hadInFlightWork) return;
+
+    inFlightControllerRef.current?.abort();
+    inFlightControllerRef.current = null;
+    stopProgressRef.current?.();
+    stopProgressRef.current = null;
+    invalidate();
+    stopTimer();
+    confirmationBusy.current = false;
+    missingDiffConfirmInFlight.current = false;
+    setIsLoading(false);
+    setIsGenerating(false);
+    setKeywordBusy(false);
+    setIsConfirming(false);
+    const interruptedMessage = getPreviewErrorMessage(new Error('RESUME_SESSION_ENDED'), t);
+    setError(interruptedMessage);
+    if (showDiffModal) {
+      setDiffConfirmError(interruptedMessage);
+    }
+    if (showMissingDiffDialog) {
+      setMissingDiffError(interruptedMessage);
+    }
+  }, [
+    reconnecting,
+    invalidate,
+    stopTimer,
+    isLoading,
+    isGenerating,
+    keywordBusy,
+    isConfirming,
+    showDiffModal,
+    showMissingDiffDialog,
+    t,
+  ]);
   const navigate = useNavigate();
   const { setImprovedData } = useResumePreview();
   const {
@@ -186,14 +246,14 @@ export default function TailorPage() {
         if (cancelled) return;
         const storedId = localStorage.getItem(workspaceKey('master_resume_id'));
         if (storedId) setMasterResumeId(storedId);
-        else navigate('/dashboard');
+        else if (!reconnecting) navigate('/dashboard');
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [navigate]);
+  }, [navigate, reconnecting]);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,7 +316,17 @@ export default function TailorPage() {
         })) ?? [],
       forced_keywords: forcedKeywords,
       master_skills_to_add: masterSkillsToAdd,
+      ...(rejectedSections.size > 0 ? { rejected_sections: [...rejectedSections].sort() } : {}),
     };
+  };
+
+  const toggleSectionDecision = (sectionKey: string) => {
+    setRejectedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionKey)) next.delete(sectionKey);
+      else next.add(sectionKey);
+      return next;
+    });
   };
 
   const resetKeywordState = () => {
@@ -274,7 +344,18 @@ export default function TailorPage() {
       if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
         throw new Error('Preview expired');
       }
-      confirmed = await confirmImproveResume(buildConfirmPayload(result));
+      inFlightControllerRef.current?.abort();
+      const confirmController = new AbortController();
+      inFlightControllerRef.current = confirmController;
+      try {
+        confirmed = await runWithRequestSignal(confirmController.signal, () =>
+          confirmImproveResume(buildConfirmPayload(result))
+        );
+      } finally {
+        if (inFlightControllerRef.current === confirmController) {
+          inFlightControllerRef.current = null;
+        }
+      }
       // Acknowledgement is durable even if a later client effect fails.
       confirmedResponses.current.set(result, confirmed);
     }
@@ -301,6 +382,7 @@ export default function TailorPage() {
     setShowDiffModal(false);
     setShowMissingDiffDialog(false);
     setPendingResult(null);
+    setRejectedSections(new Set());
     setMissingDiffResult(null);
     setDiffConfirmError(null);
     setMissingDiffError(null);
@@ -321,18 +403,25 @@ export default function TailorPage() {
     setAtsResult(null);
     setWritingResult(null);
     setWritingResume(null);
+    setRejectedSections(new Set());
     resetKeywordState();
     setProgressStage(null);
     setIsGenerating(true);
+    inFlightControllerRef.current?.abort();
+    const controller = new AbortController();
+    inFlightControllerRef.current = controller;
     const progressId = newProgressId();
     const stopProgress = subscribeToProgress(progressId, (stage) => {
       if (isCurrent(token)) setProgressStage(stage);
     });
+    stopProgressRef.current = stopProgress;
     try {
       // 1. Upload Job Description
       // The API expects an array of strings
       previewSourceIdRef.current = resumeId;
-      const jobId = await uploadJobDescriptions([description], resumeId);
+      const jobId = await runWithRequestSignal(controller.signal, () =>
+        uploadJobDescriptions([description], resumeId)
+      );
       if (!isCurrent(token)) return;
       incrementJobs(); // Update cached counter
 
@@ -341,10 +430,12 @@ export default function TailorPage() {
       const templateSettings =
         masters.find((m) => m.resume_id === resumeId)?.template_settings ??
         DEFAULT_TEMPLATE_SETTINGS;
-      const result = await previewImproveResume(resumeId, jobId, selectedPromptId, {
-        ...buildPreviewLengthOptions(tailorLength, toPageFitSettings(templateSettings, locale)),
-        progressId,
-      });
+      const result = await runWithRequestSignal(controller.signal, () =>
+        previewImproveResume(resumeId, jobId, selectedPromptId, {
+          ...buildPreviewLengthOptions(tailorLength, toPageFitSettings(templateSettings, locale)),
+          progressId,
+        })
+      );
       if (!isCurrent(token)) return;
 
       if (!result?.data?.diff_summary || !result?.data?.detailed_changes) {
@@ -373,6 +464,8 @@ export default function TailorPage() {
       setError(getPreviewErrorMessage(err, t));
     } finally {
       stopProgress();
+      if (stopProgressRef.current === stopProgress) stopProgressRef.current = null;
+      if (inFlightControllerRef.current === controller) inFlightControllerRef.current = null;
       if (isCurrent(token)) setIsGenerating(false);
     }
   };
@@ -384,17 +477,22 @@ export default function TailorPage() {
     if (!current?.data.preview_id || !sourceId || keywordBusy || confirmationBusy.current) return;
     const token = begin();
     if (token === null) return;
+    inFlightControllerRef.current?.abort();
+    const controller = new AbortController();
+    inFlightControllerRef.current = controller;
     setKeywordBusy(true);
     setKeywordError(null);
     try {
-      const next = await applyKeywords({
-        resume_id: sourceId,
-        job_id: current.data.job_id,
-        preview_id: current.data.preview_id,
-        improved_data: current.data.resume_preview as ResumeData,
-        keywords,
-        prompt_id: selectedPromptId,
-      });
+      const next = await runWithRequestSignal(controller.signal, () =>
+        applyKeywords({
+          resume_id: sourceId,
+          job_id: current.data.job_id,
+          preview_id: current.data.preview_id!,
+          improved_data: current.data.resume_preview as ResumeData,
+          keywords,
+          prompt_id: selectedPromptId,
+        })
+      );
       if (!isCurrent(token)) return;
       const placed = next.data.forced_keywords ?? [];
       const attested = new Set(keywords.filter((k) => k.attested).map((k) => k.keyword));
@@ -430,6 +528,7 @@ export default function TailorPage() {
       if (offerFreshPreview(err)) return;
       setKeywordError(t('tailor.forceKeywords.error'));
     } finally {
+      if (inFlightControllerRef.current === controller) inFlightControllerRef.current = null;
       if (isCurrent(token)) setKeywordBusy(false);
     }
   };
@@ -498,6 +597,7 @@ export default function TailorPage() {
     setIsConfirming(false);
     setShowDiffModal(false);
     setPendingResult(null);
+    setRejectedSections(new Set());
     setDiffConfirmError(null);
     setShowRegenerateDialog(true);
   };
@@ -510,6 +610,7 @@ export default function TailorPage() {
     setIsConfirming(false);
     setShowDiffModal(false);
     setPendingResult(null);
+    setRejectedSections(new Set());
     setDiffConfirmError(null);
   };
 
@@ -853,6 +954,8 @@ export default function TailorPage() {
           selectionSummary={pendingResult?.data?.bullet_selection}
           heavyMode={selectedPromptId === 'heavy'}
           actionsDisabled={keywordBusy || reconnecting}
+          rejectedSections={rejectedSections}
+          onToggleSectionDecision={toggleSectionDecision}
           placements={pendingResult?.data?.keyword_placements}
           scoreChange={
             atsPrevious != null && atsResult

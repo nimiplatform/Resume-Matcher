@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, Suspense, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, Suspense, useCallback, useContext, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { ResumeConnection } from '@/lib/nimi/connection';
 import { type ResumeData } from '@/components/dashboard/resume-component';
 import { ResumeForm } from './resume-form';
 import { FormattingControls } from './formatting-controls';
@@ -225,6 +226,7 @@ interface ResumeBuilderProps {
 
 const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const { t } = useTranslations();
+  const reconnecting = useContext(ResumeConnection) === 'reconnecting';
   const { uiLanguage, contentLanguage } = useLanguage();
   const [notificationDialog, setNotificationDialog] = useState<{
     title: string;
@@ -829,6 +831,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   useEffect(() => {
     if (
       !resumeId ||
+      reconnecting ||
       // Never PATCH before the server copy has been read. Until then resumeData
       // still holds i18n placeholders, and a full-document replace would
       // overwrite the real resume with them.
@@ -902,6 +905,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     isSaving,
     loadingState,
     queueResumeSave,
+    reconnecting,
     regenerateWizard.step,
     resumeData,
     resumeId,
@@ -2275,6 +2279,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         onGenerate={regenerateWizard.generate}
         onAccept={regenerateWizard.acceptChanges}
         onReject={regenerateWizard.rejectAndRegenerate}
+        onRemoveItem={regenerateWizard.removeRegeneratedItem}
         onClose={regenerateWizard.reset}
       />
     </div>

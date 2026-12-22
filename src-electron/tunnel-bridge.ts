@@ -151,6 +151,7 @@ export async function createTunnelAuthForwarder(options: {
   const targetHost = target.host;
   let boundHost = '';
   let closed = false;
+  const activeUpstreamRequests = new Set<http.ClientRequest>();
 
   const isAuthorizedTunnelRequest = (req: IncomingMessage): boolean => {
     if (closed) return false;
@@ -192,6 +193,10 @@ export async function createTunnelAuthForwarder(options: {
         upstreamRes.pipe(res);
       },
     );
+    activeUpstreamRequests.add(upstreamReq);
+    upstreamReq.once('close', () => {
+      activeUpstreamRequests.delete(upstreamReq);
+    });
 
     upstreamReq.on('error', () => {
       if (!res.headersSent && !res.destroyed) {
@@ -231,6 +236,14 @@ export async function createTunnelAuthForwarder(options: {
     close: async () => {
       if (closed) return;
       closed = true;
+      for (const activeRequest of activeUpstreamRequests) {
+        try {
+          activeRequest.destroy();
+        } catch {
+          // ignore already-destroyed upstream requests
+        }
+      }
+      activeUpstreamRequests.clear();
       try {
         server.closeAllConnections();
       } catch {
