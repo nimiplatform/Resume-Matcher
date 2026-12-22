@@ -1,26 +1,34 @@
 import React from 'react';
+import { Route, Routes } from 'react-router-dom';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GuestSamplePreview } from '@/components/nimi/guest-sample-preview';
+import type { NimiAppSessionSnapshot, NimiShellElement } from '@nimiplatform/app-shell';
+import DashboardPage from '@/app/(default)/dashboard/page';
+import SamplePreviewPage from '@/app/(default)/sample-preview/page';
+import { SampleTailorPreview } from '@/components/sample/sample-tailor-preview';
 import { WritingPanel } from '@/components/builder/writing-panel';
 import { RegenerateDiffPreview } from '@/components/builder/regenerate-diff-preview';
 import TailorPage from '@/app/(default)/tailor/page';
 import { useRegenerateWizard } from '@/hooks/use-regenerate-wizard';
 import { ResumeConnection } from '@/lib/nimi/connection';
+import { selectDraftWorkspace, workspaceKey } from '@/lib/nimi/draft-scope';
 import { getAmbientRequestSignal } from '@/lib/api/client';
 import type { ResumeData } from '@/components/dashboard/resume-component';
 import type { RegenerateResponse } from '@/lib/api/enrichment';
+import { AppShellFrame } from '../../../src/workspace';
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   preview: vi.fn(),
   confirm: vi.fn(),
   list: vi.fn(),
+  getResume: vi.fn(),
   push: vi.fn(),
   checkWriting: vi.fn(),
   improveWriting: vi.fn(),
   regenerateItems: vi.fn(),
   applyRegeneratedItems: vi.fn(),
+  waitForNimiShell: vi.fn(),
 }));
 
 vi.mock('react-router-dom', async (original) => ({
@@ -29,16 +37,24 @@ vi.mock('react-router-dom', async (original) => ({
 }));
 vi.mock('@nimiplatform/app-shell', () => ({
   getNimiShell: () => ({ openCenter: vi.fn() }),
+  waitForNimiShell: (...args: unknown[]) => mocks.waitForNimiShell(...args),
 }));
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('@/lib/api/resume', () => ({
+  MAX_MASTER_RESUMES: 5,
   uploadJobDescriptions: mocks.upload,
   previewImproveResume: mocks.preview,
   confirmImproveResume: mocks.confirm,
   applyKeywords: vi.fn(),
   fetchResumeList: mocks.list,
+  fetchResume: mocks.getResume,
+  deleteResume: vi.fn(),
+  retryProcessing: vi.fn(),
+  fetchJobDescription: vi.fn().mockResolvedValue(null),
+  setDefaultMasterResume: vi.fn(),
+  duplicateResume: vi.fn(),
   toPageFitSettings: () => ({}),
 }));
 vi.mock('@/lib/api/config', () => ({
@@ -67,6 +83,8 @@ vi.mock('@/lib/context/status-cache', () => ({
     incrementJobs: vi.fn(),
     incrementImprovements: vi.fn(),
     incrementResumes: vi.fn(),
+    decrementResumes: vi.fn(),
+    setHasMasterResume: vi.fn(),
   }),
   useOptionalStatusCache: () => ({
     status: { llm_configured: true, llm_healthy: true },
@@ -116,6 +134,30 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+function createMockShell(initialSnapshot: NimiAppSessionSnapshot) {
+  const listeners = new Map<string, Set<EventListener>>();
+  const shell = {
+    snapshot: initialSnapshot,
+    addEventListener(type: string, listener: EventListener) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    },
+    removeEventListener(type: string, listener: EventListener) {
+      listeners.get(type)?.delete(listener);
+    },
+  };
+  return {
+    shell: shell as unknown as NimiShellElement,
+    emit(type: string, snapshot: NimiAppSessionSnapshot, detail?: unknown) {
+      shell.snapshot = snapshot;
+      const event = new CustomEvent(type, { detail });
+      for (const listener of listeners.get(type) ?? []) {
+        listener(event);
+      }
+    },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
@@ -132,6 +174,17 @@ beforeEach(() => {
       title: 'Master Resume',
     },
   ]);
+  mocks.getResume.mockResolvedValue({
+    resume_id: 'master-1',
+    processed_resume: sampleResume,
+    raw_resume: {
+      id: 1,
+      content: 'Robin Vale',
+      content_type: 'text/plain',
+      created_at: '2026-01-01',
+      processing_status: 'ready',
+    },
+  });
   mocks.upload.mockResolvedValue('job-1');
   mocks.checkWriting.mockResolvedValue({
     score: 70,
@@ -143,17 +196,140 @@ beforeEach(() => {
   });
 });
 
-describe('GuestSamplePreview: fictional sample comparison & full editability', () => {
-  it('allows section-by-section accept/reject/delete while keeping the fictional draft fully editable', () => {
-    const onConnectPc = vi.fn();
+describe('Auth-required carrier boundary in AppShellFrame', () => {
+  it('never renders a guest dual-track preview or calls /api/v1/workspace when signed out or PC offline', async () => {
+    const fetchSpy = vi.spyOn(window, 'fetch');
+    const mockShell = createMockShell({
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    });
+    mocks.waitForNimiShell.mockResolvedValue(mockShell.shell);
+
+    render(<AppShellFrame carrier="web" />);
+    await act(async () => {});
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Sign in with Nimi to connect to your primary PC workspace'
+    );
+    expect(screen.queryByTestId('sample-suggestion-sample-summary')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Signed in but PC offline still keeps the workspace unmounted behind the auth-required gate.
+    act(() => {
+      mockShell.emit('nimi:state-change', {
+        identity: {
+          status: 'signed-in',
+          user: { displayName: 'Lin Lan', accountId: 'acct-1' },
+          viewKey: 'identity-acct-1',
+          signal: new AbortController().signal,
+        },
+        runtime: { status: 'disconnected' },
+        busy: 'none',
+        issue: null,
+        pendingRevocation: false,
+        webView: null,
+      });
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Your primary PC workspace is offline');
+    expect(screen.queryByTestId('sample-suggestion-sample-summary')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fetchSpy.mockRestore();
+  });
+
+  it('renders the revoked alert and purges private workspace drafts when nimi:revoked fires', async () => {
+    const workspaceId = '11111111-2222-3333-4444-555555555555';
+    selectDraftWorkspace(workspaceId);
+    localStorage.setItem(workspaceKey('tailor-job-draft'), 'Confidential JD');
+
+    const mockShell = createMockShell({
+      identity: {
+        status: 'signed-in',
+        user: { displayName: 'Lin Lan', accountId: 'acct-1' },
+        viewKey: 'identity-acct-1',
+        signal: new AbortController().signal,
+      },
+      runtime: { status: 'disconnected' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    });
+    mocks.waitForNimiShell.mockResolvedValue(mockShell.shell);
+
+    render(<AppShellFrame carrier="web" />);
+    await act(async () => {});
+
+    act(() => {
+      mockShell.emit(
+        'nimi:revoked',
+        {
+          identity: { status: 'signed-out' },
+          runtime: { status: 'disconnected' },
+          busy: 'none',
+          issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+          pendingRevocation: true,
+          webView: null,
+        },
+        { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' }
+      );
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Workspace access paused or revoked');
+    expect(localStorage.getItem(`resume-workspace:${workspaceId}:tailor-job-draft`)).toBeNull();
+  });
+});
+
+describe('Authenticated SampleTailorPreview: reachability, interactivity & strict sandbox isolation', () => {
+  it('is reachable from an empty authenticated Dashboard and navigates cleanly to /sample-preview', async () => {
+    mocks.list.mockResolvedValue([]);
+
     render(
-      <GuestSamplePreview language="en" mode="guest" onConnectPc={onConnectPc} />
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/sample-preview" element={<SamplePreviewPage />} />
+      </Routes>
     );
 
-    // Passive startup never invokes sign-in automatically.
-    expect(onConnectPc).not.toHaveBeenCalled();
+    const tileLink = await screen.findByRole('link', { name: 'dashboard.samplePreviewTitle' });
+    expect(tileLink).toHaveAttribute('href', '/sample-preview');
+    expect(screen.getByRole('link', { name: 'nav.samplePreview' })).toHaveAttribute(
+      'href',
+      '/sample-preview'
+    );
 
-    // Provenance badges distinguish grounded suggestions from high-risk unverified claims.
+    fireEvent.click(tileLink);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sample Suggestion Review' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Fictional Sample Sandbox')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'common.back' })).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('hides the empty-workspace onboarding tile once a master resume exists while keeping the footer entry reachable', async () => {
+    render(<DashboardPage />);
+
+    expect(await screen.findByRole('link', { name: 'Master Resume' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'dashboard.samplePreviewTitle' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'nav.samplePreview' })).toHaveAttribute(
+      'href',
+      '/sample-preview'
+    );
+  });
+
+  it('supports section-by-section accept/reject/delete, editing, and reset with zero API or storage writes', () => {
+    const fetchSpy = vi.spyOn(window, 'fetch');
+
+    render(<SampleTailorPreview language="en" />);
+
+    expect(screen.getByText('Fictional Sample Sandbox')).toBeInTheDocument();
     expect(screen.getAllByText('Grounded in Source')).toHaveLength(2);
     expect(screen.getByText('Unverified Claim')).toBeInTheDocument();
 
@@ -179,26 +355,40 @@ describe('GuestSamplePreview: fictional sample comparison & full editability', (
     fireEvent.change(skillsInput, { target: { value: 'SQL, Python, dbt' } });
     expect(skillsInput.value).toBe('SQL, Python, dbt');
 
-    // User-initiated PC connect button works on demand
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In & Connect PC' }));
-    expect(onConnectPc).toHaveBeenCalledTimes(1);
+    // Reset Sample restores all cards and original fictional draft
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Sample' }));
+    expect(screen.getByTestId('sample-suggestion-sample-skills')).toBeInTheDocument();
+    expect(summaryInput.value).toContain('Operations analyst with 4 years');
+    expect(skillsInput.value).toBe('SQL, Python, Excel, dbt, Looker');
+
+    // Strictly sandboxed: never auto-saves to localStorage or sends API calls
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+
+    fetchSpy.mockRestore();
   });
 
-  it('clearly distinguishes signed-in-but-PC-offline from signed-out guest', () => {
-    render(
-      <GuestSamplePreview
-        language="en"
-        mode="pc-offline"
-        userDisplayName="Lin Lan"
-        onConnectPc={vi.fn()}
-      />
-    );
+  it('renders Chinese fictional sample content and supports section decisions without saving', () => {
+    const fetchSpy = vi.spyOn(window, 'fetch');
 
-    expect(
-      screen.getByText('Signed in as Lin Lan — Primary PC Workspace Offline')
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Connect Primary PC' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign In & Connect PC' })).toBeNull();
+    render(<SampleTailorPreview language="zh" />);
+
+    expect(screen.getByText('虚构示例沙盒')).toBeInTheDocument();
+    expect(screen.getByText('未在原经历中发现')).toBeInTheDocument();
+
+    const expCard = screen.getByTestId('sample-suggestion-sample-experience');
+    const expInput = screen.getByLabelText('工作经历要点（可随时手动修改）') as HTMLTextAreaElement;
+
+    fireEvent.click(within(expCard).getByRole('button', { name: '接受此段建议' }));
+    expect(expInput.value).toContain('围绕仓储账单表建立每周 SQL 对账校验流程');
+
+    fireEvent.click(within(expCard).getByRole('button', { name: '拒绝（保留原文）' }));
+    expect(expInput.value).toContain('维护每周 SQL 对账检查');
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+
+    fetchSpy.mockRestore();
   });
 });
 

@@ -4,7 +4,7 @@ import resumeLogo from '@/public/logo.svg?url';
 import React from 'react';
 
 import { Link } from 'react-router-dom';
-import { ListNumbers, SquaresFour } from '@phosphor-icons/react';
+import { FileText, ListNumbers, SquaresFour } from '@phosphor-icons/react';
 import { ResumeConnection } from '@/lib/nimi/connection';
 import { CommunityLinks } from '@/components/common/community-links';
 import { buttonClass } from '@/components/ui/button';
@@ -53,6 +53,13 @@ export const SwissGrid = ({
           <span className="text-steel">v{APP_VERSION}</span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
+          <Link
+            to="/sample-preview"
+            className={buttonClass({ variant: 'outline', className: 'min-w-36' })}
+          >
+            <FileText aria-hidden="true" />
+            {t('nav.samplePreview')}
+          </Link>
           <Link to="/queue" className={buttonClass({ variant: 'outline', className: 'min-w-36' })}>
             <ListNumbers aria-hidden="true" />
             {t('nav.queue')}

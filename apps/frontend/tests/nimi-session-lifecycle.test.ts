@@ -96,16 +96,16 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     expect(fromStateEvent.scope).toBe(fromScopeEvent.scope);
   });
 
-  it('distinguishes signed-out guest vs signed-in-but-PC-offline vs transient-disconnect retained webView', () => {
+  it('distinguishes signed-out vs signed-in-but-PC-offline vs transient-disconnect retained webView', () => {
     const lifecycle = new ResumeSessionLifecycle('web');
 
-    // Cold visit: signed out -> guest sample view
-    const guest = lifecycle.applySnapshot(makeSnapshot());
-    expect(guest.phase).toBe('guest');
-    expect(guest.scope).toBeNull();
-    expect(guest.viewKey).toBeNull();
+    // Cold visit: signed out -> auth-required signed-out phase (no guest track)
+    const signedOut = lifecycle.applySnapshot(makeSnapshot());
+    expect(signedOut.phase).toBe('signed-out');
+    expect(signedOut.scope).toBeNull();
+    expect(signedOut.viewKey).toBeNull();
 
-    // Signed in, PC offline (no webView, disconnected) -> pc-offline (NOT guest!)
+    // Signed in, PC offline (no webView, disconnected) -> pc-offline (NOT signed-out!)
     const offline = lifecycle.applySnapshot(
       makeSnapshot({
         identity: signedInIdentity('Robin Vale'),
@@ -224,7 +224,7 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
         webView: null,
       })
     );
-    expect(explicitSignOut.phase).toBe('guest');
+    expect(explicitSignOut.phase).toBe('signed-out');
     expect(explicitSignOut.revocationReasonCode).toBeNull();
     expect(explicitSignOut.shouldPurgePrivateCaches).toBe(true);
   });
@@ -264,7 +264,7 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
         webView: null,
       })
     );
-    expect(signedOut.phase).toBe('guest');
+    expect(signedOut.phase).toBe('signed-out');
     expect(signedOut.shouldPurgePrivateCaches).toBe(true);
   });
 

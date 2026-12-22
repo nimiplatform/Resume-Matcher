@@ -63,7 +63,8 @@
     "backToDashboard": "ダッシュボードに戻る",
     "goToSettings": "設定へ",
     "applicationTracker": "応募トラッカー",
-    "queue": "カスタマイズキュー"
+    "queue": "カスタマイズキュー",
+    "samplePreview": "サンプルプレビュー"
   },
   "dashboard": {
     "title": "ダッシュボード",
@@ -129,7 +130,10 @@
     "setDefault": "デフォルトに設定",
     "duplicate": "複製",
     "addMasterTrack": "マスタートラックを追加",
-    "masterLimitReached": "マスター履歴書は最大{max}件まで"
+    "masterLimitReached": "マスター履歴書は最大{max}件まで",
+    "samplePreviewTitle": "サンプルレビューを試す",
+    "samplePreviewBadge": "サンプル",
+    "samplePreviewDescription": "自分の履歴書をアップロードする前に、架空の履歴書と求人の編集例を体験できます。"
   },
   "builder": {
     "panels": {

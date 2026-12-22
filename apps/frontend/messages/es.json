@@ -63,7 +63,8 @@
     "backToDashboard": "Volver al Panel",
     "goToSettings": "Ir a Configuración",
     "applicationTracker": "Seguimiento de candidaturas",
-    "queue": "Cola de adaptación"
+    "queue": "Cola de adaptación",
+    "samplePreview": "Vista previa de ejemplo"
   },
   "dashboard": {
     "title": "Panel",
@@ -129,7 +130,10 @@
     "setDefault": "Establecer como predeterminado",
     "duplicate": "Duplicar",
     "addMasterTrack": "Añadir perfil maestro",
-    "masterLimitReached": "Hasta {max} currículums maestros"
+    "masterLimitReached": "Hasta {max} currículums maestros",
+    "samplePreviewTitle": "Probar revisión de ejemplo",
+    "samplePreviewBadge": "Ejemplo",
+    "samplePreviewDescription": "Explora cambios de ejemplo entre CV y oferta antes de subir el tuyo."
   },
   "builder": {
     "panels": {

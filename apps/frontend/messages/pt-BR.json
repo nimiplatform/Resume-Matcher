@@ -63,7 +63,8 @@
     "backToDashboard": "Voltar ao Painel",
     "goToSettings": "Ir para Configurações",
     "applicationTracker": "Acompanhamento de candidaturas",
-    "queue": "Fila de personalização"
+    "queue": "Fila de personalização",
+    "samplePreview": "Prévia de exemplo"
   },
   "dashboard": {
     "title": "Painel",
@@ -129,7 +130,10 @@
     "setDefault": "Definir como padrão",
     "duplicate": "Duplicar",
     "addMasterTrack": "Adicionar trilha principal",
-    "masterLimitReached": "Até {max} currículos principais"
+    "masterLimitReached": "Até {max} currículos principais",
+    "samplePreviewTitle": "Testar revisão de exemplo",
+    "samplePreviewBadge": "Exemplo",
+    "samplePreviewDescription": "Explore sugestões fictícias de currículo e vaga antes de enviar o seu."
   },
   "builder": {
     "panels": {

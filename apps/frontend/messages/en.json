@@ -63,7 +63,8 @@
     "backToDashboard": "Back to Dashboard",
     "goToSettings": "Go to Settings",
     "applicationTracker": "Application Tracker",
-    "queue": "Tailoring Queue"
+    "queue": "Tailoring Queue",
+    "samplePreview": "Sample Preview"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -129,7 +130,10 @@
     "setDefault": "Set as default",
     "duplicate": "Duplicate",
     "addMasterTrack": "Add master track",
-    "masterLimitReached": "Up to {max} master resumes"
+    "masterLimitReached": "Up to {max} master resumes",
+    "samplePreviewTitle": "Try Sample Review",
+    "samplePreviewBadge": "Sample",
+    "samplePreviewDescription": "Explore fictional resume & job edits before uploading your own."
   },
   "builder": {
     "panels": {

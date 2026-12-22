@@ -22,7 +22,7 @@ import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 
 // Optimized Imports for Performance (No Barrel Imports)
-import { SpinnerGap, ArrowsClockwise, Plus, Gear, Warning } from '@phosphor-icons/react';
+import { SpinnerGap, ArrowsClockwise, Plus, Gear, Warning, FileText } from '@phosphor-icons/react';
 
 import {
   fetchResume,
@@ -546,10 +546,16 @@ export default function DashboardPage() {
 
   const atMasterLimit = 1 + otherMasters.length >= MAX_MASTER_RESUMES;
   const showAddTrackTile = Boolean(masterResumeId) && !atMasterLimit && (isLlmReady || agentMode);
+  const showSampleTile = !masterResumeId;
   const openMasterChoice = () =>
     agentMode ? setAgentTask('createMaster') : setIsMasterChoiceDialogOpen(true);
   const totalCards =
-    1 + otherMasters.length + tailoredResumes.length + 1 + (showAddTrackTile ? 1 : 0);
+    1 +
+    otherMasters.length +
+    tailoredResumes.length +
+    1 +
+    (showAddTrackTile ? 1 : 0) +
+    (showSampleTile ? 1 : 0);
   const fillerCount = Math.max(0, (5 - (totalCards % 5)) % 5);
   const extraFillerCount = 5;
   const statusDisplay = getStatusDisplay();
@@ -745,6 +751,41 @@ export default function DashboardPage() {
                     </div>
                   )}
                 </div>
+              </div>
+            </Card>
+          )}
+
+          {/* 1b. Interactive Fictional Sample Preview (for empty workspaces before first upload) */}
+          {showSampleTile && (
+            <Card variant="interactive" className={cn('aspect-square h-full', TILE_FILL)}>
+              <div className="flex-1 flex flex-col h-full">
+                <div className="flex justify-between items-start mb-6">
+                  <div
+                    className={cn(
+                      'size-12 border-2 border-ink flex items-center justify-center',
+                      TILE_WHITE_BORDER
+                    )}
+                  >
+                    <FileText aria-hidden="true" className="size-6" />
+                  </div>
+                  <span
+                    className={cn(
+                      'border border-ink px-2 py-1 font-mono text-xs font-bold uppercase tracking-wider text-ink',
+                      TILE_WHITE,
+                      TILE_WHITE_BORDER
+                    )}
+                  >
+                    {t('dashboard.samplePreviewBadge')}
+                  </span>
+                </div>
+                <CardTitle className="text-lg">
+                  <Link to="/sample-preview" className={TILE_LINK}>
+                    {t('dashboard.samplePreviewTitle')}
+                  </Link>
+                </CardTitle>
+                <CardDescription className={cn('mt-auto pt-4', TILE_WHITE)}>
+                  {t('dashboard.samplePreviewDescription')}
+                </CardDescription>
               </div>
             </Card>
           )}

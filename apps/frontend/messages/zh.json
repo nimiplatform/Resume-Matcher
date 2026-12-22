@@ -63,7 +63,8 @@
     "backToDashboard": "返回仪表板",
     "goToSettings": "前往设置",
     "applicationTracker": "申请追踪",
-    "queue": "定制队列"
+    "queue": "定制队列",
+    "samplePreview": "示例预览"
   },
   "dashboard": {
     "title": "仪表板",
@@ -129,7 +130,10 @@
     "setDefault": "设为默认",
     "duplicate": "复制",
     "addMasterTrack": "添加主简历方向",
-    "masterLimitReached": "最多 {max} 份主简历"
+    "masterLimitReached": "最多 {max} 份主简历",
+    "samplePreviewTitle": "体验示例审核",
+    "samplePreviewBadge": "示例",
+    "samplePreviewDescription": "上传个人简历前，先体验虚构简历与岗位修改建议对比。"
   },
   "builder": {
     "panels": {

@@ -21,7 +21,7 @@ export type ResumeShellCarrier = 'desktop' | 'web';
 
 export type ResumeSessionPhase =
   | 'checking'
-  | 'guest'
+  | 'signed-out'
   | 'pc-offline'
   | 'connecting'
   | 'connected'
@@ -202,7 +202,7 @@ export class ResumeSessionLifecycle {
       this.revocationReasonCode = null;
       this.hadPrivateSession = false;
       this.state = Object.freeze({
-        phase: this.carrier === 'desktop' ? 'pc-offline' : 'guest',
+        phase: 'signed-out',
         scope: null,
         viewKey: null,
         identityStatus: snapshot.identity.status,
@@ -290,7 +290,7 @@ export class ResumeSessionLifecycle {
     // 6. Cleanly signed-out / unavailable (never had private session, or already signed out cleanly).
     if (snapshot.identity.status !== 'signed-in') {
       this.state = Object.freeze({
-        phase: this.carrier === 'desktop' ? 'pc-offline' : 'guest',
+        phase: 'signed-out',
         scope: null,
         viewKey: null,
         identityStatus: snapshot.identity.status,

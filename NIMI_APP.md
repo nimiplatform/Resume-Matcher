@@ -1,6 +1,6 @@
 # Resume Matcher
 
-Keep a master resume and tailor a copy for each job. From the dashboard, upload a PDF or DOCX, or use the resume wizard to enter your experience. Review the parsed sections before starting a match.
+Keep a master resume and tailor a copy for each job. From the dashboard, upload a PDF or DOCX, use the resume wizard to enter your experience, or open the built-in fictional sample preview to try section-by-section tailoring review before uploading your own resume. Review the parsed sections before starting a match.
 
 Use the **Nimi** button at the edge of the window to select a text model for parsing and tailoring. Your primary PC runs parsing and tailoring. To work in a browser, keep Resume Matcher open on that PC and sign in with the same Nimi account. Paste a job description, compare the proposed edits with your master, and keep only details you can substantiate. The builder lets you edit the result, select a template and export a PDF. Save the job in the tracker to record its application stage. Enable cover letters, outreach messages or interview preparation in Settings.
 

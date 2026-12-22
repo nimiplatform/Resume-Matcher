@@ -63,7 +63,8 @@
     "backToDashboard": "Retour au tableau de bord",
     "goToSettings": "Accéder aux paramètres",
     "applicationTracker": "Suivi des candidatures",
-    "queue": "File d'adaptation"
+    "queue": "File d'adaptation",
+    "samplePreview": "Aperçu d'exemple"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -129,7 +130,10 @@
     "setDefault": "Définir par défaut",
     "duplicate": "Dupliquer",
     "addMasterTrack": "Ajouter un parcours principal",
-    "masterLimitReached": "Jusqu'à {max} CV principaux"
+    "masterLimitReached": "Jusqu'à {max} CV principaux",
+    "samplePreviewTitle": "Essayer la révision d'exemple",
+    "samplePreviewBadge": "Exemple",
+    "samplePreviewDescription": "Explorez un exemple fictif d'adaptation de CV avant d'importer le vôtre."
   },
   "builder": {
     "panels": {

@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  getNimiShell,
-  requireNimiRuntime,
   waitForNimiShell,
   type NimiAppScope,
   type NimiShellEvents,
@@ -17,7 +15,6 @@ import {
   ResumeSessionLifecycle,
   type ResumeSessionState,
 } from "@/lib/nimi/session-lifecycle";
-import { GuestSamplePreview } from "@/components/nimi/guest-sample-preview";
 import { setResumeTransport } from "@/lib/api/client";
 import { ResumeConnection } from "@/lib/nimi/connection";
 import "@/app/(default)/css/globals.css";
@@ -25,6 +22,7 @@ import "@/app/(default)/css/globals.css";
 const routes = [
   { path: "/", Page: lazy(() => import("@/app/(default)/page")) },
   { path: "/dashboard", Page: lazy(loadDashboard) },
+  { path: "/sample-preview", Page: lazy(() => import("@/app/(default)/sample-preview/page")) },
   { path: "/builder", Page: lazy(() => import("@/app/(default)/builder/page")) },
   { path: "/tailor", Page: lazy(() => import("@/app/(default)/tailor/page")) },
   { path: "/resumes/:id", Page: lazy(() => import("@/app/(default)/resumes/[id]/page")) },
@@ -188,7 +186,6 @@ export function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
   const [sessionState, setSessionState] = useState<ResumeSessionState>(() =>
     createInitialSessionState(carrier)
   );
-  const [connectingAction, setConnectingAction] = useState(false);
   const language: "en" | "zh" = navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
 
   useEffect(() => {
@@ -244,25 +241,6 @@ export function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
     };
   }, [carrier]);
 
-  const handleConnectPc = async () => {
-    if (connectingAction) return;
-    setConnectingAction(true);
-    try {
-      const result = await requireNimiRuntime({
-        feature:
-          language === "zh"
-            ? "Resume Matcher 个人简历工作区"
-            : "Resume Matcher personal workspace",
-        action: "ai",
-      });
-      if (!result.ok && !result.prompted) {
-        getNimiShell()?.openCenter({ section: "account" });
-      }
-    } finally {
-      setConnectingAction(false);
-    }
-  };
-
   if (sessionState.phase === "revoked") {
     return (
       <section
@@ -281,49 +259,38 @@ export function AppShellFrame({ carrier, requestWorkspace }: MountOptions) {
     );
   }
 
-  if (carrier === "web") {
-    if (sessionState.phase === "checking") {
-      return (
-        <p role="status" className="p-6 text-ink">
-          {language === "zh" ? "正在准备 Resume Matcher…" : "Preparing Resume Matcher…"}
-        </p>
-      );
-    }
-    if (sessionState.phase === "guest" || sessionState.phase === "pc-offline") {
-      return (
-        <GuestSamplePreview
-          language={language}
-          mode={sessionState.phase}
-          userDisplayName={sessionState.userDisplayName}
-          onConnectPc={() => void handleConnectPc()}
-          isConnectingAction={connectingAction}
-        />
-      );
-    }
-    if (sessionState.phase === "connecting") {
-      return (
-        <p role="status" className="p-6 text-ink">
-          {language === "zh"
-            ? "正在连接到你的主电脑工作区…"
-            : "Connecting to your primary PC workspace…"}
-        </p>
-      );
-    }
-  }
+  if (sessionState.phase !== "connected" && sessionState.phase !== "reconnecting") {
+    const statusMessage =
+      sessionState.phase === "checking"
+        ? language === "zh"
+          ? "正在准备 Resume Matcher…"
+          : "Preparing Resume Matcher…"
+        : sessionState.phase === "signed-out"
+          ? language === "zh"
+            ? "请先通过 Nimi 登录并连接主电脑工作区…"
+            : "Sign in with Nimi to connect to your primary PC workspace…"
+          : sessionState.phase === "pc-offline" && carrier === "web"
+            ? language === "zh"
+              ? "主电脑上的 Resume Matcher 工作区离线。请在主电脑打开 Resume Matcher 并通过 Nimi 连接。"
+              : "Your primary PC workspace is offline. Open Resume Matcher on your primary PC and connect through Nimi."
+            : carrier === "desktop"
+              ? language === "zh"
+                ? "正在连接电脑上的简历工作区…"
+                : "Connecting to your resume workspace…"
+              : language === "zh"
+                ? "正在连接到你的主电脑工作区…"
+                : "Connecting to your primary PC workspace…";
 
-  if (carrier === "desktop" && (sessionState.phase === "pc-offline" || sessionState.phase === "connecting")) {
     return (
       <p role="status" className="p-6 text-ink">
-        {language === "zh"
-          ? "正在连接电脑上的简历工作区…"
-          : "Connecting to your resume workspace…"}
+        {statusMessage}
       </p>
     );
   }
 
   return (
     <Workspace
-      key={sessionState.viewKey ?? "signed-out"}
+      key={sessionState.viewKey ?? "workspace"}
       scope={sessionState.viewKey ? sessionState.scope : null}
       carrier={carrier}
       requestWorkspace={requestWorkspace}
