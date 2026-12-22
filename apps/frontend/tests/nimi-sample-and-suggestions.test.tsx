@@ -200,12 +200,14 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
   it('never renders a guest dual-track preview or calls /api/v1/workspace when signed out or PC offline', async () => {
     const fetchSpy = vi.spyOn(window, 'fetch');
     const mockShell = createMockShell({
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     });
     mocks.waitForNimiShell.mockResolvedValue(mockShell.shell);
 
@@ -221,6 +223,8 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
     // Signed in but PC offline still keeps the workspace unmounted behind the auth-required gate.
     act(() => {
       mockShell.emit('nimi:state-change', {
+        webView: null,
+        pendingRevocation: false,
         identity: {
           status: 'signed-in',
           user: { displayName: 'Lin Lan', accountId: 'acct-1' },
@@ -230,8 +234,8 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
         runtime: { status: 'disconnected' },
         busy: 'none',
         issue: null,
-        pendingRevocation: false,
-        webView: null,
+        revoked: false,
+        view: null,
       });
     });
 
@@ -248,6 +252,8 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
     localStorage.setItem(workspaceKey('tailor-job-draft'), 'Confidential JD');
 
     const mockShell = createMockShell({
+      webView: null,
+      pendingRevocation: false,
       identity: {
         status: 'signed-in',
         user: { displayName: 'Lin Lan', accountId: 'acct-1' },
@@ -257,8 +263,8 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     });
     mocks.waitForNimiShell.mockResolvedValue(mockShell.shell);
 
@@ -269,12 +275,14 @@ describe('Auth-required carrier boundary in AppShellFrame', () => {
       mockShell.emit(
         'nimi:revoked',
         {
+          webView: null,
+          pendingRevocation: false,
           identity: { status: 'signed-out' },
           runtime: { status: 'disconnected' },
           busy: 'none',
           issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
-          pendingRevocation: true,
-          webView: null,
+          revoked: true,
+          view: null,
         },
         { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' }
       );

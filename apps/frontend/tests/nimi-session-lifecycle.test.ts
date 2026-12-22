@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NimiAppScope, NimiAppSessionSnapshot } from '@nimiplatform/app-shell';
 import {
-  REVOCATION_REASON_CODES,
   ResumeSessionLifecycle,
   resolveNimiViewKey,
 } from '@/lib/nimi/session-lifecycle';
@@ -27,12 +26,14 @@ function makeSnapshot(
   overrides: Partial<NimiAppSessionSnapshot> = {}
 ): NimiAppSessionSnapshot {
   return {
+    webView: null,
+    pendingRevocation: false,
     identity: { status: 'signed-out' },
     runtime: { status: 'disconnected' },
     busy: 'none',
     issue: null,
-    pendingRevocation: false,
-    webView: null,
+    revoked: false,
+    view: null,
     ...overrides,
   };
 }
@@ -58,27 +59,33 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     bindResumeScope(null, null);
   });
 
-  it('enforces unified viewKey precedence without comparing scope.viewKey to webView.viewKey or identity.viewKey', () => {
+  it('enforces unified viewKey precedence without comparing scope.viewKey to view.viewKey or identity.viewKey', () => {
     const { scope } = makeScope('connection-9');
     const snap = makeSnapshot({
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: signedInIdentity(),
       runtime: { status: 'connected', scope },
-      webView: { viewKey: 'web-acct-1-view-1', scope },
+      view: { viewKey: 'web-acct-1-view-1', scope },
     });
 
     expect(resolveNimiViewKey(snap, scope, 'web-event-override')).toBe('web-event-override');
     expect(resolveNimiViewKey(snap, scope, null)).toBe('web-acct-1-view-1');
-    expect(resolveNimiViewKey({ ...snap, webView: null }, scope, null)).toBe('connection-9');
-    expect(resolveNimiViewKey({ ...snap, webView: null }, null, null)).toBeNull();
+    expect(resolveNimiViewKey({ ...snap, view: null }, scope, null)).toBe('connection-9');
+    expect(resolveNimiViewKey({ ...snap, view: null }, null, null)).toBeNull();
   });
 
-  it('keeps Desktop (webView === null) identical across nimi:scope-change and same-tick nimi:state-change', () => {
+  it('keeps Desktop (scope-backed view) identical across nimi:scope-change and same-tick nimi:state-change', () => {
     const lifecycle = new ResumeSessionLifecycle('desktop');
     const { scope } = makeScope('connection-desktop-1');
     const snap = makeSnapshot({
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: signedInIdentity('Desktop User'),
       runtime: { status: 'connected', scope },
-      webView: null,
+      view: { viewKey: scope.viewKey, scope },
     });
 
     const fromScopeEvent = lifecycle.applySnapshot(snap, {
@@ -96,7 +103,7 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     expect(fromStateEvent.scope).toBe(fromScopeEvent.scope);
   });
 
-  it('distinguishes signed-out vs signed-in-but-PC-offline vs transient-disconnect retained webView', () => {
+  it('distinguishes signed-out vs signed-in-but-PC-offline vs transient-disconnect retained view', () => {
     const lifecycle = new ResumeSessionLifecycle('web');
 
     // Cold visit: signed out -> auth-required signed-out phase (no guest track)
@@ -105,36 +112,45 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     expect(signedOut.scope).toBeNull();
     expect(signedOut.viewKey).toBeNull();
 
-    // Signed in, PC offline (no webView, disconnected) -> pc-offline (NOT signed-out!)
+    // Signed in, PC offline (no view, disconnected) -> pc-offline (NOT signed-out!)
     const offline = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity('Robin Vale'),
         runtime: { status: 'disconnected' },
-        webView: null,
+        view: null,
       })
     );
     expect(offline.phase).toBe('pc-offline');
     expect(offline.identityStatus).toBe('signed-in');
     expect(offline.userDisplayName).toBe('Robin Vale');
 
-    // Connected -> mounted workspace under webView.viewKey
+    // Connected -> mounted workspace under view.viewKey
     const { scope: s1 } = makeScope('connection-1');
     const connected = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity('Robin Vale'),
         runtime: { status: 'connected', scope: s1 },
-        webView: { viewKey: 'web-session-1', scope: s1 },
+        view: { viewKey: 'web-session-1', scope: s1 },
       })
     );
     expect(connected.phase).toBe('connected');
     expect(connected.viewKey).toBe('web-session-1');
 
-    // Transient disconnect -> retained webView stays mounted, scope becomes null, no cache purge
+    // Transient disconnect -> retained view stays mounted, scope becomes null, no cache purge
     const transient = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity('Robin Vale'),
         runtime: { status: 'recovering' },
-        webView: { viewKey: 'web-session-1', scope: null },
+        view: { viewKey: 'web-session-1', scope: null },
       }),
       {
         scope: null,
@@ -148,27 +164,50 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     expect(transient.viewKey).toBe('web-session-1');
     expect(transient.scope).toBeNull();
     expect(transient.shouldPurgePrivateCaches).toBe(false);
+
+    const retainedView = { viewKey: 'web-session-1', scope: null };
+    const offlineWithIssue = lifecycle.applySnapshot(
+      makeSnapshot({
+        identity: signedInIdentity('Robin Vale'),
+        runtime: { status: 'disconnected' },
+        view: retainedView,
+        webView: retainedView,
+        revoked: false,
+        issue: { area: 'runtime', reasonCode: 'DIRECT_CONNECTION_UNAVAILABLE', message: 'PC offline' },
+      })
+    );
+    expect(offlineWithIssue.phase).toBe('reconnecting');
+    expect(offlineWithIssue.viewKey).toBe('web-session-1');
+    expect(offlineWithIssue.retained).toBe(true);
+    expect(offlineWithIssue.scope).toBeNull();
+    expect(offlineWithIssue.shouldPurgePrivateCaches).toBe(false);
   });
 
-  it.each([...REVOCATION_REASON_CODES])(
-    'treats canonical revocation reasonCode %s first and latches across unexpected sign-out',
+  it.each(['SHELL_ACCESS_REVOKED'])(
+    'honors the Shell revocation flag even for an unknown issue %s and latches across unexpected sign-out',
     (reasonCode) => {
       const lifecycle = new ResumeSessionLifecycle('web');
       const { scope } = makeScope('connection-1');
       lifecycle.applySnapshot(
         makeSnapshot({
+          webView: null,
+          pendingRevocation: false,
+          revoked: false,
           identity: signedInIdentity(),
           runtime: { status: 'connected', scope },
-          webView: { viewKey: 'web-1', scope },
+          view: { viewKey: 'web-1', scope },
         })
       );
 
       const revoked = lifecycle.applySnapshot(
         makeSnapshot({
+          revoked: true,
+          webView: null,
+          pendingRevocation: false,
           identity: signedInIdentity(),
           runtime: { status: 'disconnected' },
           issue: { area: 'runtime', message: 'Revoked', reasonCode },
-          webView: { viewKey: 'web-1', scope: null },
+          view: { viewKey: 'web-1', scope: null },
         })
       );
       expect(revoked.phase).toBe('revoked');
@@ -180,10 +219,13 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
       // Unexpected sign-out (without runtime.reason === 'signed-out') stays latched as revoked!
       const unexpectedSignOut = lifecycle.applySnapshot(
         makeSnapshot({
+          webView: null,
+          pendingRevocation: false,
+          revoked: false,
           identity: { status: 'signed-out' },
           runtime: { status: 'disconnected' },
           issue: null,
-          webView: null,
+          view: null,
         })
       );
       expect(unexpectedSignOut.phase).toBe('revoked');
@@ -191,23 +233,28 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     }
   );
 
-  it('latches pendingRevocation and clears latch + private caches on nimi:state-change-only explicit signed-out', () => {
+  it('latches revoked and clears latch + private caches on nimi:state-change-only explicit signed-out', () => {
     const lifecycle = new ResumeSessionLifecycle('web');
     const { scope } = makeScope('connection-1');
     lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity(),
         runtime: { status: 'connected', scope },
-        webView: { viewKey: 'web-1', scope },
+        view: { viewKey: 'web-1', scope },
       })
     );
 
     const pending = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
         identity: signedInIdentity(),
         runtime: { status: 'connected', scope },
-        pendingRevocation: true,
-        webView: { viewKey: 'web-1', scope },
+        revoked: true,
+        view: { viewKey: 'web-1', scope },
       })
     );
     expect(pending.phase).toBe('revoked');
@@ -217,11 +264,13 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     // Explicit signed-out via nimi:state-change only (no scope-change) clears latch and purges caches!
     const explicitSignOut = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
         identity: { status: 'signed-out' },
         runtime: { status: 'disconnected', reason: 'signed-out' },
-        pendingRevocation: false,
+        revoked: false,
         issue: null,
-        webView: null,
+        view: null,
       })
     );
     expect(explicitSignOut.phase).toBe('signed-out');
@@ -234,17 +283,23 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     const { scope } = makeScope('connection-1');
     lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity(),
         runtime: { status: 'connected', scope },
-        webView: { viewKey: 'web-1', scope },
+        view: { viewKey: 'web-1', scope },
       })
     );
 
     const manual = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: signedInIdentity(),
         runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-        webView: null,
+        view: null,
       }),
       {
         scope: null,
@@ -259,9 +314,12 @@ describe('Nimi 0.27.0 session lifecycle & viewKey precedence', () => {
     // Scope is already null, so only nimi:state-change fires when user signs out.
     const signedOut = lifecycle.applySnapshot(
       makeSnapshot({
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: { status: 'signed-out' },
         runtime: { status: 'disconnected', reason: 'signed-out' },
-        webView: null,
+        view: null,
       })
     );
     expect(signedOut.phase).toBe('signed-out');

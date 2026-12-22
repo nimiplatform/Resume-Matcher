@@ -5,18 +5,6 @@ import type {
   NimiScopeChangeReason,
 } from '@nimiplatform/app-shell';
 
-/**
- * Canonical revocation / source-pause reason codes from `@nimiplatform/app-shell@0.27.0`.
- */
-export const REVOCATION_REASON_CODES: ReadonlySet<string> = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-]);
-
 export type ResumeShellCarrier = 'desktop' | 'web';
 
 export type ResumeSessionPhase =
@@ -50,9 +38,9 @@ export type ResumeSessionState = Readonly<{
 }>;
 
 /**
- * Unified `viewKey` precedence required by `@nimiplatform/app-shell@0.27.0`:
- * `ev.detail.viewKey ?? snapshot?.webView?.viewKey ?? scope?.viewKey ?? null`.
- * Never compare `scope.viewKey` (`connection-*`) against `webView.viewKey` (`web-*-*`)
+ * Unified `viewKey` precedence required by `@nimiplatform/app-shell@0.28.0`:
+ * `ev.detail.viewKey ?? snapshot?.view?.viewKey ?? scope?.viewKey ?? null`.
+ * Never compare `scope.viewKey` (`connection-*`) against `view.viewKey` (`web-*-*`)
  * or `identity.viewKey` (`identity-*`).
  */
 export function resolveNimiViewKey(
@@ -60,11 +48,7 @@ export function resolveNimiViewKey(
   scope: NimiAppScope | null | undefined,
   eventViewKey?: string | null
 ): string | null {
-  return eventViewKey ?? snapshot?.webView?.viewKey ?? scope?.viewKey ?? null;
-}
-
-export function isRevocationReasonCode(reasonCode: string | null | undefined): boolean {
-  return Boolean(reasonCode && REVOCATION_REASON_CODES.has(reasonCode));
+  return eventViewKey ?? snapshot?.view?.viewKey ?? scope?.viewKey ?? null;
 }
 
 export function isExplicitSignedOutSnapshot(snapshot: NimiAppSessionSnapshot): boolean {
@@ -94,7 +78,7 @@ export function createInitialSessionState(carrier: ResumeShellCarrier): ResumeSe
 }
 
 /**
- * Tracks `@nimiplatform/app-shell@0.27.0` session transitions consistently across
+ * Tracks `@nimiplatform/app-shell@0.28.0` session transitions consistently across
  * `nimi:ready`, `nimi:scope-change`, `nimi:state-change`, and `nimi:revoked`.
  */
 export class ResumeSessionLifecycle {
@@ -165,14 +149,13 @@ export class ResumeSessionLifecycle {
     const manualDisconnect =
       isManualDisconnectSnapshot(snapshot) || scopeChange?.reason === 'manual-disconnect';
     const revokedNow =
-      snapshot.pendingRevocation ||
-      isRevocationReasonCode(issueReason) ||
+      snapshot.revoked ||
       scopeChange?.reason === 'revoked';
 
     const previousIdentity = this.previousIdentityStatus;
     this.previousIdentityStatus = snapshot.identity.status;
 
-    // 1. Revocation-first: pendingRevocation, canonical 6 reason codes, or scope-change revoked.
+    // A revoked session takes precedence over connection and sign-out events.
     if (revokedNow) {
       const resolvedReason =
         issueReason ?? this.revocationReasonCode ?? 'RUNTIME_CLIENT_SOURCE_PAUSED';
@@ -245,8 +228,7 @@ export class ResumeSessionLifecycle {
     if (this.revokedLatch) {
       const cleanRecovery =
         snapshot.identity.status === 'signed-in' &&
-        !snapshot.pendingRevocation &&
-        !isRevocationReasonCode(issueReason) &&
+        !snapshot.revoked &&
         (snapshot.runtime.status === 'connected' ||
           (previousIdentity !== null && previousIdentity !== 'signed-in'));
       if (!cleanRecovery) {
@@ -328,7 +310,7 @@ export class ResumeSessionLifecycle {
         ? scopeChange.scope
         : snapshot.runtime.status === 'connected'
           ? snapshot.runtime.scope
-          : (snapshot.webView?.scope ?? null);
+          : (snapshot.view?.scope ?? null);
     const liveScope =
       candidateScope && !candidateScope.signal.aborted ? candidateScope : null;
 
@@ -355,9 +337,7 @@ export class ResumeSessionLifecycle {
     // vs connecting/recovering vs PC offline / unavailable.
     if (this.carrier === 'web') {
       const canRetainWebView =
-        snapshot.webView !== null &&
-        snapshot.runtime.status !== 'unavailable' &&
-        !snapshot.issue &&
+        snapshot.view?.scope === null &&
         (scopeChange ? scopeChange.retained : true);
 
       if (canRetainWebView) {
