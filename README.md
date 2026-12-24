@@ -1,3 +1,9 @@
+> **Independent Nimi adaptation** of [srbhr/Resume-Matcher](https://github.com/srbhr/Resume-Matcher)
+>
+> Nimi maintains this unofficial fork. No upstream endorsement is implied. [Report issues with this version to Nimi](https://github.com/nimiplatform/Resume-Matcher/issues).
+>
+> Upstream maintainers are welcome to take over the integration. We honor requests to remove it even when the license allows continued use. [Adaptation policy](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 ## Develop the Nimi edition
 
 This branch adapts [Resume Matcher 1.4.0](https://github.com/srbhr/Resume-Matcher/commit/959e4587dab33d7ff849d822b8182e11e7669dfc) by Saurabh Rai and contributors. Nimi Home supervises Electron, and the current Nimi text model handles parsing and writing. A Python worker on the PC owns SQL storage, document conversion and Chromium PDF rendering.
