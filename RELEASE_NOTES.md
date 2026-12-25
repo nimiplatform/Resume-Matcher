@@ -1,3 +1,7 @@
+# Resume Matcher 1.4.3 for Nimi
+
+- Publish dual-platform macOS and Windows desktop release.
+
 # Resume Matcher 1.4.2 for Nimi
 
 - Keep your resume open when the PC connection times out and the same workspace is still available. PC actions wait for reconnection.
